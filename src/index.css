@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --color-brand-50: #f1edff;
+  --color-brand-100: #e2daff;
+  --color-brand-500: #5b3df0;
+  --color-brand-600: #4b2bd1;
+  --color-brand-700: #3d22ad;
+}
+
+html { -webkit-tap-highlight-color: transparent; }
+body { @apply bg-slate-100 text-slate-900 antialiased; }
+
+/* 划掉：有颜色的删除线，比纯灰色更像"手动划掉" */
+.struck { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: rgb(22 163 74 / 0.7); }
