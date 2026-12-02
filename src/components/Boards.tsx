@@ -32,9 +32,10 @@ function PageHeader({ title, dcId, view, setView }: { title: string; dcId?: stri
   const overdue = tasks.filter((t) => (!dcId || t.dcId === dcId) && isOverdue(t, n)).length
 
   return (
-    <div className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 sm:min-h-11 sm:gap-x-3">
-      <h1 className="text-base font-semibold text-slate-900 sm:text-lg">{title}</h1>
-      <span className="text-[13px] text-slate-500">美中 {fmtCT(n).slice(6)} · 03:00 归档</span>
+    // 手机上标题和时间在顶栏里，这一行只在有逾期时出现
+    <div className={`${overdue > 0 ? 'flex' : 'hidden sm:flex'} flex-wrap items-center gap-x-3 gap-y-1 sm:min-h-11`}>
+      <h1 className="hidden text-lg font-semibold text-slate-900 sm:block">{title}</h1>
+      <span className="hidden text-[13px] text-slate-500 sm:inline">美中 {fmtCT(n).slice(6)} · 03:00 自动归档</span>
       {overdue > 0 && (
         <button
           onClick={() => setView({ ...view, overdueOnly: !view.overdueOnly })}
@@ -44,7 +45,7 @@ function PageHeader({ title, dcId, view, setView }: { title: string; dcId?: stri
           {view.overdueOnly ? `只看逾期 ${overdue} 条 · 显示全部` : `${overdue} 条逾期`}
         </button>
       )}
-      <div className="ml-auto flex items-center">
+      <div className="ml-auto hidden items-center sm:flex">
         {searching ? (
           <label className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-2 size-4 text-slate-400" />
@@ -228,8 +229,8 @@ export function DonePage({ onOpen }: { onOpen: (id: number) => void }) {
   }
   return (
     <div className="space-y-3">
-      <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="text-lg font-semibold text-slate-900">已完成</h1>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:min-h-11">
+        <h1 className="hidden text-lg font-semibold text-slate-900 sm:block">已完成</h1>
         <span className="text-[13px] text-slate-500">每天美中 03:00 把前一天划掉的任务移到这里</span>
       </div>
       <ChipTabs

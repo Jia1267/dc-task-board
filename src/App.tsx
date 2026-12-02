@@ -61,6 +61,8 @@ function Shell() {
   const leftCount = (dcId: string) => tasks.filter((t) => t.dcId === dcId && ['today', 'open'].includes(taskState(t, n))).length
   const isActive = (r: Route) => href(r) === href(route)
   const myDc = dcs.find((d) => d.id === me.dcId)
+  const routeDc = route.page === 'dc' ? dcs.find((d) => d.id === route.id) : undefined
+  const pageTitle = route.page === 'done' ? '已完成' : routeDc ? `${routeDc.name}（${routeDc.code}）` : '全部机房'
 
   /* 电脑侧栏：机房列表可以随机房数量增长 */
   const side: { route: Route; label: string; icon: typeof Building2; count?: number; group?: string }[] = [
@@ -80,9 +82,14 @@ function Shell() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 flex h-12 items-center bg-ink pr-2 text-white shadow-md sm:h-14 sm:pr-3">
-        <a href="#/" className={`flex h-full shrink-0 items-center px-3 sm:px-4 ${collapsed ? 'lg:w-16 lg:justify-center' : 'lg:w-64'}`}>
-          <Logo compact={collapsed} />
+        <a href="#/" className={`flex h-full shrink-0 items-center pr-2.5 pl-3 sm:px-4 ${collapsed ? 'lg:w-16 lg:justify-center' : 'lg:w-64'}`}>
+          <Logo compact={collapsed} hideTextOnPhone />
         </a>
+        {/* 手机：顶栏直接写当前页面，省掉页面里的标题行 */}
+        <div className="min-w-0 leading-tight sm:hidden">
+          <div className="truncate text-[15px] font-semibold">{pageTitle}</div>
+          <div className="text-[11px] text-white/60">美中 {fmtCT(n).slice(6)} · 03:00 归档</div>
+        </div>
         <span className="hidden h-full items-center bg-brand-600 px-6 text-sm font-semibold tracking-wider sm:flex">任务面板</span>
         <DemoBadge />
         <div className="ml-auto flex items-center gap-1 sm:gap-2">

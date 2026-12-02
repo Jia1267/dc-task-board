@@ -2,11 +2,11 @@ import { CheckCircle2, ChevronRight, Plus, Send } from 'lucide-react'
 import { useStore } from '../store'
 import { Avatar } from './bits'
 
-export function Logo({ compact }: { compact?: boolean }) {
+export function Logo({ compact, hideTextOnPhone }: { compact?: boolean; hideTextOnPhone?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
       <img src="./favicon.svg" alt="" className="size-8" />
-      {!compact && <span className="text-[15px] font-bold uppercase leading-none tracking-wide text-white">DC Task Board</span>}
+      {!compact && <span className={`text-[15px] font-bold uppercase leading-none tracking-wide text-white ${hideTextOnPhone ? 'hidden sm:inline' : ''}`}>DC Task Board</span>}
     </span>
   )
 }
