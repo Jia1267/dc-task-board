@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronRight, Highlighter, Send } from 'lucide-react'
+import { CheckCircle2, ChevronRight, Plus, Send } from 'lucide-react'
 import { useStore } from '../store'
 import { Avatar } from './bits'
 
@@ -13,8 +13,8 @@ export function Logo({ compact }: { compact?: boolean }) {
 
 const STEPS = [
   { icon: Send, title: '发布', text: '有账号的同事都能发任务，指定数据中心' },
-  { icon: Highlighter, title: '圈选', text: '机房同事圈出今天要做的，高亮显示' },
-  { icon: CheckCircle2, title: '划掉', text: '做完划掉，美中 03:00 后进入已完成' },
+  { icon: Plus, title: '今天做', text: '机房同事把今天能完成的加入今天' },
+  { icon: CheckCircle2, title: '划掉', text: '做完勾掉，美中 03:00 后进入已完成' },
 ]
 
 export function Login() {
@@ -68,14 +68,17 @@ export function Login() {
                   {g.list.map((u) => (
                     <button
                       key={u.id}
-                      onClick={() => login(u.id)}
+                      onClick={() => {
+                        location.hash = u.dcId ? `#/dc/${u.dcId}` : '#/'
+                        login(u.id)
+                      }}
                       className="group flex items-center gap-3 rounded-md border border-slate-200 p-3 text-left transition-colors hover:border-brand-500 hover:bg-brand-50"
                     >
                       <Avatar user={u} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold text-slate-800">{u.name}</span>
                         <span className="block truncate text-xs text-slate-500">
-                          {u.dept} · {u.role === 'tech' ? '圈选 / 划掉' : '发布任务'}
+                          {u.dept} · {u.role === 'tech' ? '加入今天 / 划掉' : '发布任务'}
                         </span>
                       </span>
                       <ChevronRight className="size-4 text-slate-300 group-hover:text-brand-600" />

@@ -25,6 +25,7 @@ const H = 3_600_000
 export function seedTasks(now: number): Task[] {
   const today = cycleOf(now)
   const start = cycleStart(now)
+  const yesterday = cycleOf(start - 1)
   // "今天"内的时间点：本周期开始到现在之间
   const inToday = (f: number) => Math.round(start + (now - start) * f)
   let n = 0
@@ -74,6 +75,7 @@ export function seedTasks(now: number): Task[] {
       target: '机柜 R08',
       description: '上次巡检发现 R08 后面线很乱，顺便把缺的标签补上。',
       createdAt: start - 50 * H,
+      pickedCycle: yesterday, pickedBy: 'u4',
       notes: [note('u4', start - 4 * H, '做了一半：上半部分（U1–U20）已理好，下半部分明天继续。')],
     }),
     t({

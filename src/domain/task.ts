@@ -1,4 +1,4 @@
-import { cycleOf } from './cycle'
+import { cycleOf, cycleStart } from './cycle'
 import type { Task, TaskState, Urgency, User } from './types'
 
 export function taskState(t: Task, now: number): TaskState {
@@ -7,11 +7,16 @@ export function taskState(t: Task, now: number): TaskState {
   return t.pickedCycle === cycle ? 'today' : 'open'
 }
 
+/** 前一个周期加入了今天、但没做完，03:00 后回到待处理 */
+export function carriedOver(t: Task, now: number): boolean {
+  return t.doneAt === null && t.pickedCycle !== null && t.pickedCycle === cycleOf(cycleStart(now) - 1)
+}
+
 export function isOverdue(t: Task, now: number): boolean {
   return t.doneAt === null && t.due !== null && t.due < now
 }
 
-/** 只有该数据中心的机房人员可以圈选和划掉 */
+/** 只有该数据中心的机房人员可以加入今天和划掉 */
 export function canWork(user: User, t: Task): boolean {
   return user.role === 'tech' && user.dcId === t.dcId
 }

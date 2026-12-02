@@ -21,6 +21,8 @@ interface State {
   currentUserId: string | null
   /** 仅演示用：把时钟往后拨，用来展示 03:00 切换 */
   clockOffset: number
+  /** 上次打开面板时所在的周期，用于 03:00 后第一次打开时告诉用户变了什么 */
+  lastSeenCycle: string | null
 
   login: (id: string) => void
   logout: () => void
@@ -32,6 +34,7 @@ interface State {
   addDc: (name: string, code: string) => string
   fastForward: () => void
   reset: () => void
+  markSeen: (cycle: string) => void
 }
 
 export const now = () => Date.now() + useStore.getState().clockOffset
@@ -53,6 +56,7 @@ export const useStore = create<State>()(
       return {
         ...fresh(),
         currentUserId: null,
+        lastSeenCycle: null,
 
         login: (id) => set({ currentUserId: id }),
         logout: () => set({ currentUserId: null }),
@@ -102,7 +106,9 @@ export const useStore = create<State>()(
 
         fastForward: () => set({ clockOffset: nextRollover(now()) + 60_000 - Date.now() }),
 
-        reset: () => set({ ...fresh() }),
+        reset: () => set({ ...fresh(), lastSeenCycle: cycleOf(Date.now()) }),
+
+        markSeen: (cycle) => set({ lastSeenCycle: cycle }),
       }
     },
     { name: 'dc-task-board/v1' },

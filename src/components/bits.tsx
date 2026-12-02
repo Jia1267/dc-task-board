@@ -51,24 +51,6 @@ export function Panel({ title, info, actions, children, className = '' }: { titl
   )
 }
 
-/** 概况数字块：浅色图标方块 + 数字 + 标签。手机上四个排一行，只留数字和标签 */
-export function StatTile({ icon: Icon, tone, value, label }: { icon: typeof Info; tone: string; value: ReactNode; label: string }) {
-  return (
-    <div className="flex flex-col items-center gap-1 rounded-md bg-white px-1 py-2.5 text-center shadow-card ring-1 ring-slate-100 xl:flex-row xl:gap-4 xl:p-4 xl:text-left">
-      <span className={`hidden size-12 shrink-0 items-center justify-center rounded-lg xl:flex ${tone}`}>
-        <Icon className="size-6" />
-      </span>
-      <div className="min-w-0">
-        <div className="text-xl font-semibold leading-none tabular-nums text-slate-800 xl:text-2xl">{value}</div>
-        <div className="mt-1.5 flex items-center justify-center gap-1 text-xs leading-tight text-slate-500 xl:justify-start xl:text-sm">
-          <span className={`rounded p-0.5 xl:hidden ${tone}`}><Icon className="size-3" /></span>
-          {label}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /* ---------- 居中弹窗（电脑）/ 全屏（手机），跟公司 "Task #45483" 弹窗同一结构 ---------- */
 
 export function Dialog({ title, onClose, children, footer, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cycleOf, cycleStart, nextRollover } from './cycle'
-import { taskState } from './task'
+import { carriedOver, taskState } from './task'
 import type { Task } from './types'
 
 // 2026-12-02 是冬令时，美中 = UTC-6，所以 03:00 CT = 09:00 UTC
@@ -43,5 +43,12 @@ describe('taskState', () => {
     expect(taskState(t, now)).toBe('doneToday')
     expect(taskState(t, at('2026-12-03T08:59:00Z'))).toBe('doneToday')
     expect(taskState(t, at('2026-12-03T09:00:00Z'))).toBe('archived')
+  })
+
+  it('昨天加入今天但没做完 → 今天标"昨天没做完"，再过一个 03:00 标记消失', () => {
+    const t = { ...base, pickedCycle: '2026-12-01' }
+    expect(carriedOver(t, now)).toBe(true)
+    expect(carriedOver(t, at('2026-12-03T09:00:00Z'))).toBe(false)
+    expect(carriedOver({ ...t, doneAt: now }, now)).toBe(false)
   })
 })

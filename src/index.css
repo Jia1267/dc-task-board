@@ -24,3 +24,7 @@ body { @apply bg-canvas text-slate-800 antialiased; }
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* 卡片换到新位置时轻轻滑入，说明它去了哪里 */
+@keyframes enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
