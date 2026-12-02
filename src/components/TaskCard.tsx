@@ -12,6 +12,7 @@ const HOUR = 3_600_000
 export function useTaskActions() {
   const users = useStore((s) => s.users)
   const togglePick = useStore((s) => s.togglePick)
+  const restorePick = useStore((s) => s.restorePick)
   const toggleDone = useStore((s) => s.toggleDone)
   const name = (id: string | null) => users.find((u) => u.id === id)?.name ?? '—'
 
@@ -22,7 +23,7 @@ export function useTaskActions() {
       // 从待处理加入今天：这一行原位停一下再走，期间的第二下点击被忽略
       if (!wasToday && !moving(t.id, { from: 'open', carried: carriedOver(t, now()) })) return
       togglePick(t.id)
-      toast(wasToday ? `已把${short(t.title)}移回待处理` : `已把${short(t.title)}加入今天`, () => togglePick(t.id))
+      toast(wasToday ? `已把${short(t.title)}移回待处理` : `已把${short(t.title)}加入今天`, () => restorePick(t.id, t.pickedCycle, t.pickedBy))
     },
     done(t: Task) {
       const wasDone = t.doneAt !== null

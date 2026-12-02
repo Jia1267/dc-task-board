@@ -31,6 +31,8 @@ interface State {
   createTask: (t: NewTask) => number
   updateTask: (id: number, t: NewTask) => void
   togglePick: (id: number) => void
+  /** 撤销用：把加入今天的状态恢复成操作前的样子（包括"昨天没做完"） */
+  restorePick: (id: number, cycle: string | null, by: string | null) => void
   toggleDone: (id: number) => void
   addNote: (id: number, text: string) => void
   addDc: (name: string, code: string, tz: string) => string
@@ -91,6 +93,8 @@ export const useStore = create<State>()(
               ? { pickedCycle: null, pickedBy: null }
               : { pickedCycle: cycleOf(now()), pickedBy: me() },
           ),
+
+        restorePick: (id, cycle, by) => patch(id, () => ({ pickedCycle: cycle, pickedBy: by })),
 
         toggleDone: (id) =>
           patch(id, (t) => (t.doneAt ? { doneAt: null, doneBy: null } : { doneAt: now(), doneBy: me() })),

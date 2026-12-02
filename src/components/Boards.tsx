@@ -1,10 +1,10 @@
-import { ArrowRight, ChevronDown, Search, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, Plus, Search, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { fmtCT } from '../domain/cycle'
 import { byPriority, canWork, carriedOver, isOverdue, taskState } from '../domain/task'
 import type { DataCenter, Task } from '../domain/types'
 import { useMe, useNow, useStore } from '../store'
-import { href, useMotion } from '../ui'
+import { href, toast, useMotion } from '../ui'
 import { ChipTabs } from './bits'
 import { TaskCard } from './TaskCard'
 
@@ -163,6 +163,17 @@ function PendingBox({ open, onOpen, className = '' }: { open: Task[]; onOpen: (i
   const ghosts = useMotion((s) => s.ghosts)
   const carried = open.filter((t) => (ghosts[t.id] ? ghosts[t.id].carried : carriedOver(t, n)))
   const others = open.filter((t) => !carried.includes(t))
+  const me = useMe()
+  const togglePick = useStore((s) => s.togglePick)
+  const restorePick = useStore((s) => s.restorePick)
+  /** 一次把昨天没做完的全部加回今天；之后 400ms 内的点击忽略，免得落到顶上来的行 */
+  const pickAll = () => {
+    const before = carried.map((t) => ({ ...t }))
+    const ids = before.map((t) => t.id)
+    useMotion.setState({ last: Date.now() })
+    ids.forEach(togglePick)
+    toast(`已把昨天没做完的 ${ids.length} 条加入今天`, () => before.forEach((t) => restorePick(t.id, t.pickedCycle, t.pickedBy)))
+  }
   const list = (items: Task[]) => (
     <div className="divide-y divide-line-soft">
       {items.map((t) => (
@@ -177,7 +188,15 @@ function PendingBox({ open, onOpen, className = '' }: { open: Task[]; onOpen: (i
       </h2>
       {carried.length > 0 && (
         <>
-          <h3 className="px-3 pt-2.5 pb-1 text-[13px] font-semibold text-amber-700">昨天没做完 {carried.length}</h3>
+          <div className="flex items-center gap-2 pt-1 pl-3">
+            <h3 className="text-[13px] font-semibold text-amber-700">昨天没做完 {carried.length}</h3>
+            {canWork(me, carried[0]) && (
+              <button onClick={pickAll} className="ml-auto flex min-h-11 items-center gap-1 px-3 text-[13px] font-semibold text-brand-600 hover:underline">
+                <Plus className="size-4" />
+                全部加入今天
+              </button>
+            )}
+          </div>
           {list(carried)}
           {others.length > 0 && <h3 className="border-t border-line-soft px-3 pt-2.5 pb-1 text-[13px] font-semibold text-fg-2">其他 {others.length}</h3>}
         </>
