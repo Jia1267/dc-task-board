@@ -16,6 +16,11 @@ export function isOverdue(t: Task, now: number): boolean {
   return t.doneAt === null && t.due !== null && t.due < now
 }
 
+/** 今天（03:00 之后）新发布的、别人发的、我还没打开过的 */
+export function isNew(t: Task, me: User, seen: number[], now: number): boolean {
+  return t.doneAt === null && t.creatorId !== me.id && t.createdAt >= cycleStart(now) && !seen.includes(t.id)
+}
+
 /** 只有该数据中心的机房人员可以加入今天和划掉 */
 export function canWork(user: User, t: Task): boolean {
   return user.role === 'tech' && user.dcId === t.dcId
@@ -30,17 +35,15 @@ export const URGENCY: Record<Urgency, { label: string; dot: string; chip: string
   P1: { label: '紧急', dot: 'bg-red-600', chip: 'bg-red-50 text-red-700 ring-red-200', rank: 0 },
   P2: { label: '高', dot: 'bg-orange-500', chip: 'bg-orange-50 text-orange-700 ring-orange-200', rank: 1 },
   P3: { label: '普通', dot: 'bg-sky-500', chip: 'bg-sky-50 text-sky-700 ring-sky-200', rank: 2 },
-  P4: { label: '低', dot: 'bg-slate-400', chip: 'bg-slate-100 text-slate-600 ring-slate-200', rank: 3 },
+  P4: { label: '低', dot: 'bg-neutral-400', chip: 'bg-neutral-100 text-neutral-600 ring-neutral-200', rank: 3 },
 }
 
-/** 排序：紧急程度 → 截止时间（无截止的放后面） → 编号 */
-export function byPriority(a: Task, b: Task): number {
-  return (
-    URGENCY[a.urgency].rank - URGENCY[b.urgency].rank ||
-    (a.due ?? Infinity) - (b.due ?? Infinity) ||
-    a.id - b.id
-  )
-}
+/** 排序：逾期的最前 → 紧急程度 → 截止时间（无截止的放后面） → 编号 */
+export const byPriority = (now: number) => (a: Task, b: Task): number =>
+  Number(isOverdue(b, now)) - Number(isOverdue(a, now)) ||
+  URGENCY[a.urgency].rank - URGENCY[b.urgency].rank ||
+  (a.due ?? Infinity) - (b.due ?? Infinity) ||
+  a.id - b.id
 
 export const TASK_TYPES: Record<string, string[]> = {
   'DC Visit': ['Addon', '上架/下架', '重装系统', 'Other'],

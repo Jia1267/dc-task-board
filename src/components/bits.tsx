@@ -2,6 +2,7 @@ import { ChevronDown, Info, X } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { URGENCY } from '../domain/task'
 import type { Urgency, User } from '../domain/types'
+import { useToast } from '../ui'
 
 const PALETTE = ['bg-violet-600', 'bg-sky-600', 'bg-emerald-600', 'bg-amber-600', 'bg-rose-600', 'bg-teal-600', 'bg-indigo-600']
 
@@ -35,10 +36,10 @@ export function Panel({ title, info, actions, children, className = '' }: { titl
     <section className={`rounded-md bg-white shadow-card ${className}`}>
       {(title || actions) && (
         <header className="flex flex-wrap items-center gap-3 px-3 pt-3 pb-2 sm:px-5 sm:pt-4 sm:pb-3">
-          <h2 className="flex items-center gap-1.5 text-lg font-semibold text-slate-800">
+          <h2 className="flex items-center gap-1.5 text-lg font-semibold text-neutral-800">
             {title}
             {info && (
-              <span title={info} className="text-slate-400">
+              <span title={info} className="text-neutral-400">
                 <Info className="size-4" />
               </span>
             )}
@@ -58,28 +59,30 @@ export function Dialog({ title, onClose, children, footer, wide }: { title: Reac
     const on = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     addEventListener('keydown', on)
     document.body.style.overflow = 'hidden'
+    useToast.setState({ dialogOpen: true })
     return () => {
       removeEventListener('keydown', on)
       document.body.style.overflow = ''
+      useToast.setState({ dialogOpen: false })
     }
   }, [onClose])
   return (
     <div className="fixed inset-0 z-40 flex items-stretch justify-center sm:items-center sm:p-6">
-      <div className="absolute inset-0 bg-slate-900/45" onClick={onClose} />
+      <div className="absolute inset-0 bg-neutral-900/45" onClick={onClose} />
       <div
         role="dialog"
         aria-modal
         className={`relative flex w-full flex-col bg-white shadow-2xl sm:max-h-[92dvh] sm:rounded-md ${wide ? 'sm:max-w-3xl' : 'sm:max-w-2xl'}`}
       >
-        <header className="flex items-center gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
-          <div className="min-w-0 flex-1 text-xl font-semibold text-slate-800">{title}</div>
-          <button onClick={onClose} aria-label="关闭" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100">
+        <header className="flex items-center gap-3 border-b border-neutral-200 px-5 py-4 sm:px-6">
+          <div className="min-w-0 flex-1 text-xl font-semibold text-neutral-800">{title}</div>
+          <button onClick={onClose} aria-label="关闭" className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100">
             <X className="size-5" />
           </button>
         </header>
         <div className="flex-1 overflow-y-auto">{children}</div>
         {footer && (
-          <footer className="flex items-center gap-3 border-t border-slate-200 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">{footer}</footer>
+          <footer className="flex items-center gap-3 border-t border-neutral-200 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">{footer}</footer>
         )}
       </div>
     </div>
@@ -96,22 +99,22 @@ export function OField({ label, required, children, error, hint, readOnly, class
           error
             ? 'border-red-500'
             : readOnly
-              ? 'border-slate-200 bg-slate-50/50'
-              : 'border-slate-300 hover:border-slate-500 focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600 focus-within:hover:border-brand-600'
+              ? 'border-neutral-200 bg-neutral-50/50'
+              : 'border-neutral-300 hover:border-neutral-500 focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600 focus-within:hover:border-brand-600'
         }`}
       >
-        <legend className={`-ml-1 px-1 text-xs ${error ? 'text-red-600' : 'text-slate-500 group-focus-within:text-brand-600'}`}>
+        <legend className={`-ml-1 px-1 text-xs ${error ? 'text-red-600' : 'text-neutral-500 group-focus-within:text-brand-600'}`}>
           {label}
           {required && <span className="text-red-500"> *</span>}
         </legend>
         {children}
       </fieldset>
-      {(error || hint) && <p className={`mt-1 px-3 text-xs ${error ? 'text-red-600' : 'text-slate-400'}`}>{error || hint}</p>}
+      {(error || hint) && <p className={`mt-1 px-3 text-xs ${error ? 'text-red-600' : 'text-neutral-400'}`}>{error || hint}</p>}
     </div>
   )
 }
 
-export const oInput = 'block w-full bg-transparent py-0.5 text-[15px] text-slate-800 outline-none placeholder:text-slate-400'
+export const oInput = 'block w-full bg-transparent py-0.5 text-[15px] text-neutral-800 outline-none placeholder:text-neutral-400'
 
 export function OSelect({ value, onChange, children }: { value: string; onChange: (v: string) => void; children: ReactNode }) {
   return (
@@ -119,7 +122,7 @@ export function OSelect({ value, onChange, children }: { value: string; onChange
       <select value={value} onChange={(e) => onChange(e.target.value)} className={`${oInput} cursor-pointer appearance-none pr-6`}>
         {children}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-0 top-1 size-4 text-slate-500" />
+      <ChevronDown className="pointer-events-none absolute right-0 top-1 size-4 text-neutral-500" />
     </div>
   )
 }
@@ -130,7 +133,7 @@ const base = 'inline-flex items-center justify-center gap-1.5 rounded px-4 py-2 
 export const btn = {
   primary: `${base} bg-brand-600 text-white shadow-sm hover:bg-brand-700`,
   success: `${base} bg-green-600 text-white shadow-sm hover:bg-green-700`,
-  outline: `${base} border border-slate-300 bg-white text-slate-700 hover:bg-slate-50`,
+  outline: `${base} border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50`,
   text: `${base} px-3 text-brand-600 hover:bg-brand-50`,
 }
 
@@ -144,11 +147,11 @@ export function ChipTabs<T extends string>({ items, value, onChange }: { items: 
           onClick={() => onChange(it.id)}
           aria-pressed={value === it.id}
           className={`shrink-0 whitespace-nowrap rounded px-4 py-1.5 text-sm transition-colors ${
-            value === it.id ? 'bg-brand-600 font-semibold text-white shadow-sm' : 'bg-white text-slate-700 shadow-card ring-1 ring-slate-200 hover:bg-slate-50'
+            value === it.id ? 'bg-brand-600 font-semibold text-white shadow-sm' : 'bg-white text-neutral-700 shadow-card ring-1 ring-neutral-200 hover:bg-neutral-50'
           }`}
         >
           {it.label}
-          {it.count !== undefined && <span className={value === it.id ? 'ml-1.5 text-brand-100' : 'ml-1.5 text-slate-400'}>{it.count}</span>}
+          {it.count !== undefined && <span className={value === it.id ? 'ml-1.5 text-brand-100' : 'ml-1.5 text-neutral-400'}>{it.count}</span>}
         </button>
       ))}
     </div>

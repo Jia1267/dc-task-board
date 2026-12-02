@@ -4,20 +4,26 @@
 @theme {
   --font-sans: "Source Sans 3", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   --color-ink: #212121;
-  --color-canvas: #f4f5f7;
+  --color-canvas: #f5f5f5;
+  /* 中性灰（跟公司面板一致，不用偏蓝的 slate）。fg-3 只给占位符和分隔点，要读的字至少 fg-2 */
+  --color-fg: #212121;
+  --color-fg-2: #616161;
+  --color-fg-3: #9e9e9e;
+  --color-line: #e0e0e0;
+  --color-line-soft: #eeeeee;
   --color-brand-50: #f0edff;
   --color-brand-100: #e1dbff;
   --color-brand-500: #5a3ee0;
   --color-brand-600: #4a2fd1;
   --color-brand-700: #3b22b0;
-  --color-link-50: #e3edfc;
-  --color-link-600: #1e6fd9;
-  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04);
+  --color-link-50: #e3f2fd;
+  --color-link-600: #1976d2;
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.12), 0 1px 1px rgb(0 0 0 / 0.06);
   --shadow-raised: 0 4px 14px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
 }
 
 html { -webkit-tap-highlight-color: transparent; }
-body { @apply bg-canvas text-slate-800 antialiased; }
+body { @apply bg-canvas text-fg antialiased; }
 
 /* 划掉：有颜色的删除线，像手动划掉 */
 .struck { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: rgb(22 163 74 / 0.75); }
@@ -25,6 +31,8 @@ body { @apply bg-canvas text-slate-800 antialiased; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* 卡片换到新位置时轻轻滑入，说明它去了哪里 */
-@keyframes enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+/* 刚到新位置的行：滑入 + 浅紫底渐隐，说明它去了哪里。不用半透明（半透明像禁用） */
+@keyframes arrive { from { transform: translateY(4px); background-color: var(--color-brand-100); } to { transform: none; background-color: transparent; } }
+/* 原位停留后收起 */
+@keyframes leave { from { max-height: 6rem; } to { max-height: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }

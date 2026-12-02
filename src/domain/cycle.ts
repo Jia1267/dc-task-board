@@ -71,3 +71,40 @@ export function fmtRelative(ts: number, now: number): string {
   if (abs < 24 * HOUR) return `${Math.round(abs / HOUR)} 小时${suffix}`
   return `${Math.round(abs / (24 * HOUR))} 天${suffix}`
 }
+
+/* ---------- 机房当地时间：截止时间按任务所在机房的时区显示，并写明时区 ---------- */
+
+const fmtCache = new Map<string, Intl.DateTimeFormat>()
+/** 某个时区的 "MM/DD HH:mm" */
+export function fmtIn(ts: number, tz: string): string {
+  let f = fmtCache.get(tz)
+  if (!f) {
+    f = new Intl.DateTimeFormat('zh-CN', { timeZone: tz, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+    fmtCache.set(tz, f)
+  }
+  return f.format(new Date(ts))
+}
+
+export const US_ZONES: Record<string, string> = {
+  'America/New_York': 'ET',
+  'America/Chicago': 'CT',
+  'America/Denver': 'MT',
+  'America/Los_Angeles': 'PT',
+}
+export const tzAbbr = (tz: string) => US_ZONES[tz] ?? tz
+
+/** <input type="datetime-local"> 的值 ↔ 某个时区里的时间戳 */
+export function toZoneInput(ts: number, tz: string): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(ts))
+      .map((x) => [x.type, x.value]),
+  )
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
+}
+export function fromZoneInput(v: string, tz: string): number {
+  // 先当作 UTC 解析，再按该时刻在目标时区的偏移量修正
+  const guess = Date.parse(v + ':00Z')
+  const offset = guess - Date.parse(toZoneInput(guess, tz) + ':00Z')
+  return guess + offset
+}

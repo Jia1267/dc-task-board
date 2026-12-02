@@ -21,8 +21,10 @@ interface State {
   currentUserId: string | null
   /** 仅演示用：把时钟往后拨，用来展示 03:00 切换 */
   clockOffset: number
-  /** 上次打开面板时所在的周期，用于 03:00 后第一次打开时告诉用户变了什么 */
-  lastSeenCycle: string | null
+  /** 每个人上次确认过的周期：03:00 后第一次打开时告诉他自己机房变了什么 */
+  lastSeen: Record<string, string>
+  /** 每个人打开过的任务，用来去掉"新"标记 */
+  opened: Record<string, number[]>
 
   login: (id: string) => void
   logout: () => void
@@ -31,10 +33,11 @@ interface State {
   togglePick: (id: number) => void
   toggleDone: (id: number) => void
   addNote: (id: number, text: string) => void
-  addDc: (name: string, code: string) => string
+  addDc: (name: string, code: string, tz: string) => string
   fastForward: () => void
   reset: () => void
   markSeen: (cycle: string) => void
+  markOpened: (id: number) => void
 }
 
 export const now = () => Date.now() + useStore.getState().clockOffset
@@ -44,6 +47,9 @@ const fresh = () => ({
   users: SEED_USERS,
   tasks: seedTasks(Date.now()),
   clockOffset: 0,
+  // 演示：所有账号都从"今天"开始，快进到 03:00 后每个人登录都能看到自己的变化摘要
+  lastSeen: Object.fromEntries(SEED_USERS.map((u) => [u.id, cycleOf(Date.now())])),
+  opened: {},
 })
 
 export const useStore = create<State>()(
@@ -56,7 +62,6 @@ export const useStore = create<State>()(
       return {
         ...fresh(),
         currentUserId: null,
-        lastSeenCycle: null,
 
         login: (id) => set({ currentUserId: id }),
         logout: () => set({ currentUserId: null }),
@@ -95,23 +100,30 @@ export const useStore = create<State>()(
             notes: [...t.notes, { id: crypto.randomUUID(), by: me(), at: now(), text }],
           })),
 
-        addDc: (name, code) => {
+        addDc: (name, code, tz) => {
           const id = code.toLowerCase()
-          const dc = { id, name, code: code.toUpperCase() }
+          const dc = { id, name, code: code.toUpperCase(), tz }
           // 演示：新机房自动带一个值班账号，方便直接试用
           const tech: User = { id: `u-${id}`, name: `${name} 值班`, dept: `${name} 机房`, role: 'tech', dcId: id }
-          set((s) => ({ dcs: [...s.dcs, dc], users: [...s.users, tech] }))
+          set((s) => ({ dcs: [...s.dcs, dc], users: [...s.users, tech], lastSeen: { ...s.lastSeen, [tech.id]: cycleOf(now()) } }))
           return id
         },
 
         fastForward: () => set({ clockOffset: nextRollover(now()) + 60_000 - Date.now() }),
 
-        reset: () => set({ ...fresh(), lastSeenCycle: cycleOf(Date.now()) }),
+        reset: () => set(fresh()),
 
-        markSeen: (cycle) => set({ lastSeenCycle: cycle }),
+        markSeen: (cycle) => set((s) => ({ lastSeen: { ...s.lastSeen, [me()]: cycle } })),
+
+        markOpened: (id) =>
+          set((s) => {
+            const list = s.opened[me()] ?? []
+            return list.includes(id) ? s : { opened: { ...s.opened, [me()]: [...list, id] } }
+          }),
       }
     },
-    { name: 'dc-task-board/v1' },
+    // v2：机房带时区、每人各自的 03:00 摘要。旧版本地数据直接换成新的演示数据
+    { name: 'dc-task-board/v2' },
   ),
 )
 

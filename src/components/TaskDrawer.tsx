@@ -1,17 +1,19 @@
 import { Check, Pencil, Plus, Send, Undo2 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
-import { fmtCT, fmtRelative } from '../domain/cycle'
-import { canEdit, canWork, carriedOver, isOverdue, taskState } from '../domain/task'
+import { fmtCT, fmtIn, fmtRelative, tzAbbr } from '../domain/cycle'
+import { canEdit, canWork, carriedOver, taskState } from '../domain/task'
 import { useMe, useNow, useStore } from '../store'
 import { toast } from '../ui'
 import { Avatar, Dialog, btn } from './bits'
-import { UrgencyText, useTaskActions } from './TaskCard'
+import { UrgencyText, dueLabel, useTaskActions } from './TaskCard'
 
 const QUICK = ['做了一半，明天继续', '等待备件', '需要客户确认时间', '已联系客户']
+/** 有鼠标/触控板的设备才提示 Enter 发送；手机键盘没有这个概念 */
+const FINE_POINTER = matchMedia('(pointer: fine)').matches
 
 const STATE_LABEL = {
   today: { text: '今天', cls: 'bg-brand-50 text-brand-700' },
-  open: { text: '待处理', cls: 'bg-slate-100 text-slate-700' },
+  open: { text: '待处理', cls: 'bg-neutral-100 text-neutral-700' },
   doneToday: { text: '今天已划掉', cls: 'bg-green-50 text-green-700' },
   archived: { text: '已完成', cls: 'bg-green-50 text-green-700' },
 }
@@ -32,7 +34,8 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
   const mine = canWork(me, t)
   const assignee = users.find((u) => u.id === t.assigneeId)
   const dc = dcs.find((d) => d.id === t.dcId)
-  const overdue = isOverdue(t, n)
+  const tz = dc?.tz ?? 'America/Chicago'
+  const due = t.due ? dueLabel(t.due, n, dc) : null
   const send = () => {
     const v = text.trim()
     if (!v) return
@@ -45,10 +48,10 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
   const meta: ReactNode[] = [
     <span key="dc">{dc?.name} 机房</span>,
     assignee && <span key="as">给 {assignee.name}</span>,
-    t.due && (
-      <span key="due" className={overdue ? 'font-semibold text-red-600' : ''}>
-        截止 {fmtCT(t.due)}
-        {overdue && '（已逾期）'}
+    t.due && due && (
+      <span key="due" className={due.cls}>
+        截止 {fmtIn(t.due, tz)} {tzAbbr(tz)}
+        {due.cls && `（${due.text}）`}
       </span>
     ),
     <span key="by">{name(t.creatorId)} {fmtRelative(t.createdAt, n)}发布</span>,
@@ -80,7 +83,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
         <Check className="size-4" /> 划掉：完成
       </button>
     )
-    secondary = <button onClick={() => pick(t)} className={btn.text}>移回待处理</button>
+    secondary = <button onClick={() => pick(t)} className={btn.outline}>移回待处理</button>
   } else if (mine && state === 'doneToday') {
     primary = (
       <button onClick={() => done(t)} className={btn.outline}>
@@ -95,7 +98,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
       title={
         <span className="flex items-center gap-2 text-base">
           <span className={`rounded px-2 py-0.5 text-[13px] font-semibold ${STATE_LABEL[state].cls}`}>{STATE_LABEL[state].text}</span>
-          {carriedOver(t, n) && <span className="rounded bg-slate-200/80 px-2 py-0.5 text-[13px] font-semibold text-slate-700">昨天没做完</span>}
+          {carriedOver(t, n) && <span className="text-[13px] font-semibold text-amber-700">昨天没做完</span>}
         </span>
       }
       footer={
@@ -116,28 +119,28 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
     >
       <div className="space-y-5 p-5 sm:p-6">
         <div>
-          <h2 className={`text-xl leading-snug ${t.doneAt ? 'struck text-slate-500' : 'font-semibold text-slate-900'}`}>
+          <h2 className={`text-xl leading-snug ${t.doneAt ? 'struck text-fg-2' : 'text-fg'}`}>
             {!t.doneAt && <UrgencyText t={t} />}
             {t.title}
           </h2>
-          <p className="mt-1.5 flex flex-wrap gap-x-1.5 text-[13px] text-slate-600 [&>*+*]:before:mr-1.5 [&>*+*]:before:text-slate-300 [&>*+*]:before:content-['·']">{meta}</p>
-          {!mine && state !== 'archived' && <p className="mt-2 text-[13px] text-slate-500">由 {dc?.name} 机房同事加入今天和划掉；你可以写备注。</p>}
+          <p className="mt-1.5 flex flex-wrap gap-x-1.5 text-[13px] text-neutral-600 [&>*+*]:before:mr-1.5 [&>*+*]:before:text-neutral-300 [&>*+*]:before:content-['·']">{meta}</p>
+          {!mine && state !== 'archived' && <p className="mt-2 text-[13px] text-neutral-500">由 {dc?.name} 机房同事加入今天和划掉；你可以写备注。</p>}
         </div>
 
-        {t.description && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-slate-800">{t.description}</p>}
+        {t.description && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-neutral-800">{t.description}</p>}
 
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 border-t border-slate-100 pt-4 text-sm sm:grid-cols-[auto_1fr_auto_1fr]">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 border-t border-neutral-100 pt-4 text-sm sm:grid-cols-[auto_1fr_auto_1fr]">
           {facts.map(([k, v]) => (
             <div key={k} className="contents">
-              <dt className="text-[13px] text-slate-500">{k}</dt>
-              <dd className="text-slate-800">{v}</dd>
+              <dt className="text-[13px] text-neutral-500">{k}</dt>
+              <dd className="text-neutral-800">{v}</dd>
             </div>
           ))}
         </dl>
 
         <section>
-          <h3 className="text-sm font-bold text-slate-900">
-            备注 <span className="font-semibold text-slate-500">{t.notes.length}</span>
+          <h3 className="text-sm font-bold text-neutral-900">
+            备注 <span className="font-semibold text-neutral-500">{t.notes.length}</span>
           </h3>
           {t.notes.length > 0 && (
             <ol className="mt-3 space-y-3">
@@ -147,10 +150,10 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
                   <li key={note.id} className="flex gap-3">
                     <Avatar user={u} />
                     <div className="min-w-0 flex-1">
-                      <div className="text-[13px] text-slate-500">
-                        <b className="font-semibold text-slate-800">{u?.name}</b> · {fmtCT(note.at)}
+                      <div className="text-[13px] text-neutral-500">
+                        <b className="font-semibold text-neutral-800">{u?.name}</b> · {fmtCT(note.at)}
                       </div>
-                      <p className="mt-0.5 text-[15px] text-slate-800">{note.text}</p>
+                      <p className="mt-0.5 text-[15px] text-neutral-800">{note.text}</p>
                     </div>
                   </li>
                 )
@@ -158,7 +161,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
             </ol>
           )}
 
-          <div className="mt-3 rounded-md border border-slate-300 focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600">
+          <div className="mt-3 flex items-end gap-1 rounded border border-line pr-1 focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600">
             <textarea
               ref={inputRef}
               rows={2}
@@ -170,28 +173,27 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
                   send()
                 }
               }}
-              placeholder="写备注：进度、遇到的问题…（Enter 发送）"
-              className="block w-full resize-none rounded-t-md bg-transparent px-3 py-2 text-[15px] outline-none placeholder:text-slate-400"
+              placeholder={FINE_POINTER ? '写备注：进度、遇到的问题…（Enter 发送）' : '写备注：进度、遇到的问题…'}
+              className="block min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] outline-none placeholder:text-fg-3"
             />
-            <div className="flex items-center gap-2 border-t border-slate-100 px-2 py-1.5">
-              <div className="no-scrollbar flex flex-1 gap-1.5 overflow-x-auto">
-                {QUICK.map((q) => (
-                  <button
-                    key={q}
-                    onClick={() => {
-                      setText(q)
-                      inputRef.current?.focus()
-                    }}
-                    className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-200"
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
-              <button onClick={send} disabled={!text.trim()} className={`${btn.outline} shrink-0 px-3 py-1.5`}>
-                <Send className="size-4" /> 发送
+            <button onClick={send} disabled={!text.trim()} aria-label="发送备注" title="发送" className="mb-0.5 flex size-11 shrink-0 items-center justify-center rounded text-brand-600 hover:bg-brand-50 disabled:text-fg-3 disabled:hover:bg-transparent">
+              <Send className="size-5" />
+            </button>
+          </div>
+          {/* 快捷短语换行排列，全部看得见；点一下填进输入框，再点发送 */}
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {QUICK.map((q) => (
+              <button
+                key={q}
+                onClick={() => {
+                  setText(q)
+                  inputRef.current?.focus()
+                }}
+                className="min-h-8 rounded-full bg-neutral-100 px-3 text-[13px] text-fg hover:bg-neutral-200"
+              >
+                {q}
               </button>
-            </div>
+            ))}
           </div>
         </section>
       </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cycleOf, cycleStart, nextRollover } from './cycle'
-import { carriedOver, taskState } from './task'
+import { cycleOf, cycleStart, fmtIn, fromZoneInput, nextRollover, toZoneInput } from './cycle'
+import { byPriority, carriedOver, taskState } from './task'
 import type { Task } from './types'
 
 // 2026-12-02 是冬令时，美中 = UTC-6，所以 03:00 CT = 09:00 UTC
@@ -50,5 +50,27 @@ describe('taskState', () => {
     expect(carriedOver(t, now)).toBe(true)
     expect(carriedOver(t, at('2026-12-03T09:00:00Z'))).toBe(false)
     expect(carriedOver({ ...t, doneAt: now }, now)).toBe(false)
+  })
+})
+
+describe('机房当地时间', () => {
+  it('同一时刻在 CT / PT 显示不同，并能从输入框值还原', () => {
+    const ts = at('2026-12-02T16:00:00Z') // CT 10:00，PT 08:00
+    expect(fmtIn(ts, 'America/Chicago')).toBe('12/02 10:00')
+    expect(fmtIn(ts, 'America/Los_Angeles')).toBe('12/02 08:00')
+    expect(fromZoneInput('2026-12-02T08:00', 'America/Los_Angeles')).toBe(ts)
+    expect(toZoneInput(ts, 'America/Los_Angeles')).toBe('2026-12-02T08:00')
+  })
+})
+
+describe('byPriority', () => {
+  it('逾期的排最前，即使紧急程度更低', () => {
+    const now = at('2026-12-02T16:00:00Z')
+    const mk = (id: number, urgency: Task['urgency'], due: number | null): Task => ({
+      id, type: 'x', subType: 'x', title: 't', description: '', urgency, due, quantity: 1, target: '', dcId: 'dal',
+      assigneeId: null, creatorId: 'u1', createdAt: 0, pickedCycle: null, pickedBy: null, doneAt: null, doneBy: null, notes: [],
+    })
+    const list = [mk(1, 'P1', null), mk(2, 'P4', now - 1000), mk(3, 'P2', null)].sort(byPriority(now))
+    expect(list.map((t) => t.id)).toEqual([2, 1, 3])
   })
 })

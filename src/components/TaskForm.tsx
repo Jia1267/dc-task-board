@@ -1,26 +1,10 @@
 import { useState } from 'react'
-import { TIME_ZONE } from '../domain/cycle'
+import { fromZoneInput, toZoneInput, tzAbbr } from '../domain/cycle'
 import { TASK_TYPES, URGENCY } from '../domain/task'
 import type { Urgency } from '../domain/types'
 import { now, useStore, type NewTask } from '../store'
-import { toast } from '../ui'
+import { short, toast } from '../ui'
 import { Dialog, OField, OSelect, btn, oInput } from './bits'
-
-/* datetime-local 的值按美中时间解释，避免不同地区的同事看到不同截止时间 */
-function toCTInput(ts: number): string {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-      .formatToParts(new Date(ts))
-      .map((x) => [x.type, x.value]),
-  )
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
-}
-function fromCTInput(v: string): number {
-  // 先当作 UTC 解析，再按该时刻的美中偏移量修正
-  const guess = Date.parse(v + ':00Z')
-  const offset = guess - Date.parse(toCTInput(guess) + ':00Z')
-  return guess + offset
-}
 
 const TEMPLATE = '背景：\n\n步骤：\n1. \n2. \n\n完成后：'
 
@@ -46,22 +30,29 @@ export function TaskForm({ editId, defaultDc, onClose, onSaved }: { editId?: num
     },
   )
   const [tried, setTried] = useState(false)
+  /** 截止时间没填完整（浏览器给的值是空的，但输入框里有字） */
+  const [dueBad, setDueBad] = useState(false)
   const set = <K extends keyof NewTask>(k: K, v: NewTask[K]) => setF((x) => ({ ...x, [k]: v }))
   const techs = users.filter((u) => u.role === 'tech' && u.dcId === f.dcId)
   const dcName = dcs.find((d) => d.id === f.dcId)?.name
+  const dc = dcs.find((d) => d.id === f.dcId)
+  const tz = dc?.tz ?? 'America/Chicago'
   const titleError = tried && !f.title.trim() ? '请填写标题，机房同事靠它一眼认出任务' : undefined
+  // 修改旧任务时，没动过的截止时间即使已过也不拦
+  const duePast = f.due !== null && f.due < now() && f.due !== existing?.due
+  const dueError = dueBad ? '截止时间没填完整：年、月、日、时、分都要填' : duePast ? '这个时间已经过去了，请改成以后的时间' : undefined
 
   const save = () => {
     setTried(true)
-    if (!f.title.trim()) return
+    if (!f.title.trim() || dueError) return
     const clean = { ...f, title: f.title.trim(), description: f.description === TEMPLATE ? '' : f.description.trim() }
     if (existing) {
       updateTask(existing.id, clean)
-      toast(`已保存 #${existing.id} 的修改`)
+      toast(`已保存${short(clean.title)}的修改`)
       onSaved(existing.id)
     } else {
       const id = createTask(clean)
-      toast(`已发布 #${id} 到 ${dcName} 面板，${f.assigneeId ? users.find((u) => u.id === f.assigneeId)?.name : `${dcName} 机房所有人`}都能看到`)
+      toast(`已发布到 ${dcName} 面板，${f.assigneeId ? users.find((u) => u.id === f.assigneeId)?.name : `${dcName} 机房所有人`}都能看到。进展在「我发的」里看`)
       onSaved(id)
     }
   }
@@ -74,7 +65,7 @@ export function TaskForm({ editId, defaultDc, onClose, onSaved }: { editId?: num
       footer={
         <>
           <button onClick={onClose} className={btn.text}>取消</button>
-          <span className="ml-auto hidden text-xs text-slate-500 sm:inline">
+          <span className="ml-auto hidden text-xs text-neutral-500 sm:inline">
             {existing ? '修改后所有人立即看到新内容' : `将出现在 ${dcName} 面板的"待处理"里`}
           </span>
           <button onClick={save} className={`${btn.primary} max-sm:ml-auto`}>{existing ? '保存修改' : '发布任务'}</button>
@@ -103,7 +94,7 @@ export function TaskForm({ editId, defaultDc, onClose, onSaved }: { editId?: num
         </OField>
 
         <div className="sm:col-span-2">
-          <div className="mb-1.5 text-xs text-slate-500">紧急程度</div>
+          <div className="mb-1.5 text-xs text-neutral-500">紧急程度</div>
           <div className="grid grid-cols-4 gap-2">
             {(Object.keys(URGENCY) as Urgency[]).map((u) => (
               <button
@@ -112,7 +103,7 @@ export function TaskForm({ editId, defaultDc, onClose, onSaved }: { editId?: num
                 onClick={() => set('urgency', u)}
                 aria-pressed={f.urgency === u}
                 className={`flex items-center justify-center gap-1.5 rounded border py-2 text-sm transition-colors ${
-                  f.urgency === u ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700 ring-1 ring-brand-600' : 'border-slate-300 text-slate-600 hover:border-slate-500'
+                  f.urgency === u ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700 ring-1 ring-brand-600' : 'border-neutral-300 text-neutral-600 hover:border-neutral-500'
                 }`}
               >
                 <span className={`size-2 rounded-full ${URGENCY[u].dot}`} />
@@ -133,12 +124,15 @@ export function TaskForm({ editId, defaultDc, onClose, onSaved }: { editId?: num
           </OSelect>
         </OField>
 
-        <OField label="截止时间（美中时间）">
+        <OField label={`截止时间（${dc?.name} 当地时间 ${tzAbbr(tz)}）`} error={dueError} hint="机房同事看到的就是这个时间">
           <input
             type="datetime-local"
-            value={f.due ? toCTInput(f.due) : ''}
-            min={toCTInput(now())}
-            onChange={(e) => set('due', e.target.value ? fromCTInput(e.target.value) : null)}
+            value={f.due ? toZoneInput(f.due, tz) : ''}
+            min={toZoneInput(now(), tz)}
+            onChange={(e) => {
+              setDueBad(e.target.validity.badInput)
+              set('due', e.target.value ? fromZoneInput(e.target.value, tz) : null)
+            }}
             className={oInput}
           />
         </OField>

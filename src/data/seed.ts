@@ -6,8 +6,8 @@ import type { DataCenter, Note, Task, User } from '../domain/types'
  * 正式版这里换成公司账号系统和任务接口。
  */
 export const SEED_DCS: DataCenter[] = [
-  { id: 'dal', name: 'Dallas', code: 'DAL' },
-  { id: 'lax', name: 'Los Angeles', code: 'LAX' },
+  { id: 'dal', name: 'Dallas', code: 'DAL', tz: 'America/Chicago' },
+  { id: 'lax', name: 'Los Angeles', code: 'LAX', tz: 'America/Los_Angeles' },
 ]
 
 export const SEED_USERS: User[] = [

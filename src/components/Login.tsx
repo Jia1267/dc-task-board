@@ -36,8 +36,8 @@ export function Login() {
       <main className="mx-auto grid max-w-5xl gap-6 p-4 py-8 sm:p-8 lg:grid-cols-[1fr_1.25fr] lg:py-14">
         <section className="lg:pt-6">
           <span className="inline-block rounded bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">样板演示</span>
-          <h1 className="mt-3 text-3xl font-semibold leading-tight text-slate-800">数据中心任务面板</h1>
-          <p className="mt-2 text-slate-500">原来私聊给维护人员的任务，现在都发布在这里，大家都看得见。</p>
+          <h1 className="mt-3 text-3xl font-semibold leading-tight text-neutral-800">数据中心任务面板</h1>
+          <p className="mt-2 text-neutral-500">原来私聊给维护人员的任务，现在都发布在这里，大家都看得见。</p>
           <ol className="mt-8 space-y-3">
             {STEPS.map((s, i) => (
               <li key={s.title} className="flex items-center gap-4 rounded-md bg-white p-4 shadow-card">
@@ -45,10 +45,10 @@ export function Login() {
                   <s.icon className="size-5" />
                 </span>
                 <div>
-                  <div className="font-semibold text-slate-800">
+                  <div className="font-semibold text-neutral-800">
                     {i + 1}. {s.title}
                   </div>
-                  <div className="text-sm text-slate-500">{s.text}</div>
+                  <div className="text-sm text-neutral-500">{s.text}</div>
                 </div>
               </li>
             ))}
@@ -56,14 +56,14 @@ export function Login() {
         </section>
 
         <section className="rounded-md bg-white shadow-card">
-          <div className="border-b border-slate-200 px-6 py-4">
-            <h2 className="text-lg font-semibold text-slate-800">选择演示账号登录</h2>
-            <p className="mt-0.5 text-sm text-slate-500">正式版直接用公司面板账号登录。点一下即可体验不同角色。</p>
+          <div className="border-b border-neutral-200 px-6 py-4">
+            <h2 className="text-lg font-semibold text-neutral-800">选择演示账号登录</h2>
+            <p className="mt-0.5 text-sm text-neutral-500">正式版直接用公司面板账号登录。点一下即可体验不同角色。</p>
           </div>
           <div className="space-y-5 p-6">
             {groups.map((g) => (
               <div key={g.title}>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">{g.title}</h3>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">{g.title}</h3>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {g.list.map((u) => (
                     <button
@@ -72,16 +72,16 @@ export function Login() {
                         location.hash = u.dcId ? `#/dc/${u.dcId}` : '#/'
                         login(u.id)
                       }}
-                      className="group flex items-center gap-3 rounded-md border border-slate-200 p-3 text-left transition-colors hover:border-brand-500 hover:bg-brand-50"
+                      className="group flex items-center gap-3 rounded-md border border-neutral-200 p-3 text-left transition-colors hover:border-brand-500 hover:bg-brand-50"
                     >
                       <Avatar user={u} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold text-slate-800">{u.name}</span>
-                        <span className="block truncate text-xs text-slate-500">
+                        <span className="block truncate font-semibold text-neutral-800">{u.name}</span>
+                        <span className="block truncate text-xs text-neutral-500">
                           {u.dept} · {u.role === 'tech' ? '加入今天 / 划掉' : '发布任务'}
                         </span>
                       </span>
-                      <ChevronRight className="size-4 text-slate-300 group-hover:text-brand-600" />
+                      <ChevronRight className="size-4 text-neutral-300 group-hover:text-brand-600" />
                     </button>
                   ))}
                 </div>

@@ -1,14 +1,14 @@
 import { ArrowRight, ChevronDown, Search, X } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { fmtCT } from '../domain/cycle'
-import { byPriority, canWork, isOverdue, taskState } from '../domain/task'
+import { byPriority, canWork, carriedOver, isOverdue, taskState } from '../domain/task'
 import type { DataCenter, Task } from '../domain/types'
 import { useMe, useNow, useStore } from '../store'
-import { href } from '../ui'
-import { ChipTabs, Panel } from './bits'
+import { href, useMotion } from '../ui'
+import { ChipTabs } from './bits'
 import { TaskCard } from './TaskCard'
 
-/* ---------- 页头：一行状态 + 逾期提示 + 搜索图标 ---------- */
+/* ---------- 页头：标题 + 时间 + 搜索；有逾期时一条红色横条 ---------- */
 
 interface View {
   overdueOnly: boolean
@@ -25,6 +25,16 @@ function useView() {
   return { view, setView, match }
 }
 
+/** 电脑上的页标题；手机上标题在顶栏里 */
+function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
+  return (
+    <>
+      <h1 className="hidden text-xl text-fg sm:block">{children}</h1>
+      {sub && <span className="hidden text-[13px] text-fg-2 sm:inline">{sub}</span>}
+    </>
+  )
+}
+
 function PageHeader({ title, dcId, view, setView }: { title: string; dcId?: string; view: View; setView: (v: View) => void }) {
   const tasks = useStore((s) => s.tasks)
   const n = useNow()
@@ -32,47 +42,50 @@ function PageHeader({ title, dcId, view, setView }: { title: string; dcId?: stri
   const overdue = tasks.filter((t) => (!dcId || t.dcId === dcId) && isOverdue(t, n)).length
 
   return (
-    // 手机上标题和时间在顶栏里，这一行只在有逾期时出现
-    <div className={`${overdue > 0 ? 'flex' : 'hidden sm:flex'} flex-wrap items-center gap-x-3 gap-y-1 sm:min-h-11`}>
-      <h1 className="hidden text-lg font-semibold text-slate-900 sm:block">{title}</h1>
-      <span className="hidden text-[13px] text-slate-500 sm:inline">美中 {fmtCT(n).slice(6)} · 03:00 自动归档</span>
+    <div className="space-y-2">
+      <div className="hidden min-h-11 flex-wrap items-center gap-x-3 gap-y-1 sm:flex">
+        <PageTitle sub={`美中 ${fmtCT(n).slice(6)} · 03:00 自动归档`}>{title}</PageTitle>
+        <div className="ml-auto flex items-center">
+          {searching ? (
+            <label className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-2 size-4 text-fg-2" />
+              <input
+                autoFocus
+                value={view.q}
+                onChange={(e) => setView({ ...view, q: e.target.value })}
+                placeholder="搜索标题、服务器、编号"
+                className="w-56 rounded border border-line bg-white py-1.5 pl-8 pr-8 text-sm outline-none placeholder:text-fg-3 focus:border-brand-600 focus:ring-1 focus:ring-brand-600"
+              />
+              <button
+                onClick={() => {
+                  setView({ ...view, q: '' })
+                  setSearching(false)
+                }}
+                aria-label="关闭搜索"
+                className="absolute right-1.5 top-1.5 rounded p-0.5 text-fg-2 hover:text-fg"
+              >
+                <X className="size-4" />
+              </button>
+            </label>
+          ) : (
+            <button onClick={() => setSearching(true)} aria-label="搜索任务" title="搜索" className="-my-1 rounded p-2 text-fg-2 hover:bg-black/5">
+              <Search className="size-5" />
+            </button>
+          )}
+        </div>
+      </div>
       {overdue > 0 && (
         <button
           onClick={() => setView({ ...view, overdueOnly: !view.overdueOnly })}
           aria-pressed={view.overdueOnly}
-          className={`rounded px-2 py-0.5 text-[13px] font-semibold ${view.overdueOnly ? 'bg-red-600 text-white' : 'text-red-600 hover:bg-red-50'}`}
+          className={`flex min-h-11 w-full items-center rounded px-3 text-left text-sm ${view.overdueOnly ? 'bg-red-600 text-white' : 'bg-red-50 text-red-700 hover:bg-red-100'}`}
         >
-          {view.overdueOnly ? `只看逾期 ${overdue} 条 · 显示全部` : `${overdue} 条逾期`}
+          <span className="font-semibold">{view.overdueOnly ? `正在只看逾期的 ${overdue} 条` : `${overdue} 条任务已逾期`}</span>
+          <span className="ml-auto inline-flex items-center gap-1 font-semibold">
+            {view.overdueOnly ? '显示全部' : '只看逾期'} <ArrowRight className="size-4" />
+          </span>
         </button>
       )}
-      <div className="ml-auto hidden items-center sm:flex">
-        {searching ? (
-          <label className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2 size-4 text-slate-400" />
-            <input
-              autoFocus
-              value={view.q}
-              onChange={(e) => setView({ ...view, q: e.target.value })}
-              placeholder="搜索标题、服务器、编号"
-              className="w-56 rounded border border-slate-300 bg-white py-1.5 pl-8 pr-8 text-sm outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600"
-            />
-            <button
-              onClick={() => {
-                setView({ ...view, q: '' })
-                setSearching(false)
-              }}
-              aria-label="关闭搜索"
-              className="absolute right-1.5 top-1.5 rounded p-0.5 text-slate-400 hover:text-slate-700"
-            >
-              <X className="size-4" />
-            </button>
-          </label>
-        ) : (
-          <button onClick={() => setSearching(true)} aria-label="搜索任务" title="搜索" className="-my-1 rounded p-2 text-slate-500 hover:bg-slate-200/60">
-            <Search className="size-5" />
-          </button>
-        )}
-      </div>
     </div>
   )
 }
@@ -81,57 +94,58 @@ function PageHeader({ title, dcId, view, setView }: { title: string; dcId?: stri
 
 function useGrouped(dcId: string, match: (t: Task, n: number) => boolean) {
   const tasks = useStore((s) => s.tasks)
+  const ghosts = useMotion((s) => s.ghosts)
   const n = useNow()
   const g = { today: [] as Task[], open: [] as Task[], done: [] as Task[] }
   for (const t of tasks) {
     if (t.dcId !== dcId || !match(t, n)) continue
-    const st = taskState(t, n)
+    // 刚移动的行先留在原来的区，原位停一下再过去
+    const st = ghosts[t.id]?.from ?? taskState(t, n)
     if (st === 'today') g.today.push(t)
     else if (st === 'open') g.open.push(t)
     else if (st === 'doneToday') g.done.push(t)
   }
-  g.today.sort(byPriority)
-  g.open.sort(byPriority)
+  g.today.sort(byPriority(n))
+  g.open.sort(byPriority(n))
   g.done.sort((a, b) => b.doneAt! - a.doneAt!)
   return g
 }
 
-/** 今天：浅紫底。没划掉的在上，划掉的原地沉底、可折叠 */
+/** 今天：浅紫底，行直接铺在上面。没划掉的在上，划掉的收进"已划掉 N" */
 function TodayBox({ dcId, today, done, onOpen, className = '' }: { dcId: string; today: Task[]; done: Task[]; onOpen: (id: number) => void; className?: string }) {
   const me = useMe()
   const works = canWork(me, { dcId } as Task)
   const [showDone, setShowDone] = useState(() => matchMedia('(min-width: 1024px)').matches)
+  const flash = useMotion((s) => done.some((t) => s.arrived.includes(t.id)))
   return (
-    <section className={`min-w-0 rounded-md bg-brand-50/60 p-2 sm:p-3 ${className}`}>
-      <h2 className="flex items-baseline gap-2 px-1 pb-1.5 text-sm font-bold text-brand-700">
+    <section className={`min-w-0 overflow-hidden rounded bg-brand-50 ${className}`}>
+      <h2 className="flex h-12 items-center gap-1.5 px-4 text-base font-semibold text-brand-700">
         今天
-        <span className="font-semibold text-brand-700/70">
-          {today.length + done.length} 条 · 剩 {today.length}
-        </span>
+        {(today.length > 0 || done.length > 0) && <span className="font-normal">· 还剩 {today.length}</span>}
       </h2>
-      <div className="space-y-1.5">
-        {today.map((t) => (
-          <TaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} />
-        ))}
-        {today.length === 0 && done.length === 0 && (
-          <p className="rounded-md border border-dashed border-brand-100 bg-white/60 px-3 py-4 text-center text-[13px] text-slate-500">
-            {works ? '还没有任务。从待处理里点「＋ 今天做」' : '今天还没有人加入任务'}
-          </p>
-        )}
-        {today.length === 0 && done.length > 0 && <p className="px-1 py-1 text-[13px] text-brand-700">今天的都做完了</p>}
-      </div>
+      {today.length > 0 && (
+        <div className="divide-y divide-brand-100 border-t border-brand-100">
+          {today.map((t) => (
+            <TaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} />
+          ))}
+        </div>
+      )}
+      {today.length === 0 && done.length === 0 && (
+        <p className="border-t border-brand-100 px-4 py-4 text-[13px] text-fg-2">{works ? '还没有任务。从待处理里点「＋ 今天做」' : '今天还没有人加入任务'}</p>
+      )}
+      {today.length === 0 && done.length > 0 && <p className="border-t border-brand-100 px-4 py-3 text-sm text-brand-700">今天的都做完了</p>}
       {done.length > 0 && (
-        <div className="mt-1.5">
+        <div className="border-t border-brand-100">
           <button
             onClick={() => setShowDone((v) => !v)}
             aria-expanded={showDone}
-            className="flex w-full items-center gap-1 rounded px-1 py-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-700"
+            className={`flex min-h-11 w-full items-center gap-1 px-3 text-[13px] font-semibold text-fg-2 hover:text-fg ${flash ? 'animate-[arrive_700ms_ease-out]' : ''}`}
           >
             <ChevronDown className={`size-4 transition-transform ${showDone ? '' : '-rotate-90'}`} />
             已划掉 {done.length}
           </button>
           {showDone && (
-            <div className="space-y-0.5">
+            <div className="divide-y divide-brand-100 border-t border-brand-100">
               {done.map((t) => (
                 <TaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} />
               ))}
@@ -143,18 +157,33 @@ function TodayBox({ dcId, today, done, onOpen, className = '' }: { dcId: string;
   )
 }
 
+/** 待处理：白底列表。昨天加入了今天但没做完的，归到同一个小标题下，不在每行挂标签 */
 function PendingBox({ open, onOpen, className = '' }: { open: Task[]; onOpen: (id: number) => void; className?: string }) {
+  const n = useNow()
+  const ghosts = useMotion((s) => s.ghosts)
+  const carried = open.filter((t) => (ghosts[t.id] ? ghosts[t.id].carried : carriedOver(t, n)))
+  const others = open.filter((t) => !carried.includes(t))
+  const list = (items: Task[]) => (
+    <div className="divide-y divide-line-soft">
+      {items.map((t) => (
+        <TaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} />
+      ))}
+    </div>
+  )
   return (
-    <section className={`min-w-0 ${className}`}>
-      <h2 className="flex items-baseline gap-2 px-1 pb-1.5 text-sm font-bold text-slate-900">
-        待处理 <span className="font-semibold text-slate-500">{open.length}</span>
+    <section className={`min-w-0 overflow-hidden rounded bg-white shadow-card ${className}`}>
+      <h2 className="flex h-12 items-center gap-1.5 border-b border-line-soft px-4 text-base font-semibold text-fg">
+        待处理 <span className="font-normal text-fg-2">{open.length}</span>
       </h2>
-      <div className="space-y-1.5">
-        {open.map((t) => (
-          <TaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} />
-        ))}
-        {open.length === 0 && <p className="rounded-md border border-dashed border-slate-300 px-3 py-4 text-center text-[13px] text-slate-500">没有待处理的任务</p>}
-      </div>
+      {carried.length > 0 && (
+        <>
+          <h3 className="px-3 pt-2.5 pb-1 text-[13px] font-semibold text-amber-700">昨天没做完 {carried.length}</h3>
+          {list(carried)}
+          {others.length > 0 && <h3 className="border-t border-line-soft px-3 pt-2.5 pb-1 text-[13px] font-semibold text-fg-2">其他 {others.length}</h3>}
+        </>
+      )}
+      {list(others)}
+      {open.length === 0 && <p className="px-4 py-4 text-[13px] text-fg-2">没有待处理的任务</p>}
     </section>
   )
 }
@@ -165,19 +194,19 @@ export function DcBoard({ dcId, onOpen }: { dcId: string; onOpen: (id: number) =
   const dc = useStore((s) => s.dcs.find((d) => d.id === dcId))
   const { view, setView, match } = useView()
   const g = useGrouped(dcId, match)
-  if (!dc) return <p className="text-sm text-slate-500">找不到这个数据中心。<a className="text-link-600 underline" href="#/">回到全部机房</a></p>
+  if (!dc) return <p className="text-sm text-fg-2">找不到这个数据中心。<a className="text-link-600 underline" href="#/">回到全部机房</a></p>
   return (
     <div className="space-y-2 sm:space-y-3">
       <PageHeader title={`${dc.name}（${dc.code}）`} dcId={dcId} view={view} setView={setView} />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] lg:items-start">
-        <PendingBox open={g.open} onOpen={onOpen} className="order-2 rounded-md bg-white p-2 ring-1 ring-slate-200 sm:p-3 lg:order-1" />
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] lg:items-start">
+        <PendingBox open={g.open} onOpen={onOpen} className="order-2 lg:order-1" />
         <TodayBox dcId={dcId} today={g.today} done={g.done} onOpen={onOpen} className="order-1 lg:sticky lg:top-[4.5rem] lg:order-2" />
       </div>
     </div>
   )
 }
 
-/* ---------- 全部机房：每个数据中心一块 ---------- */
+/* ---------- 全部机房：每个数据中心一组，机房名只做分组标题 ---------- */
 
 export function Overview({ onOpen }: { onOpen: (id: number) => void }) {
   const dcs = useStore((s) => s.dcs)
@@ -185,7 +214,7 @@ export function Overview({ onOpen }: { onOpen: (id: number) => void }) {
   return (
     <div className="space-y-3">
       <PageHeader title="全部机房" view={view} setView={setView} />
-      <div className={`grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 ${dcs.length >= 3 ? 'lg:grid-cols-2 2xl:grid-cols-3' : 'lg:grid-cols-2'}`}>
+      <div className={`grid grid-cols-1 items-start gap-x-6 gap-y-5 [&>*]:min-w-0 ${dcs.length >= 3 ? 'lg:grid-cols-2 2xl:grid-cols-3' : 'lg:grid-cols-2'}`}>
         {dcs.map((dc) => (
           <DcBlock key={dc.id} dc={dc} match={match} onOpen={onOpen} />
         ))}
@@ -197,23 +226,32 @@ export function Overview({ onOpen }: { onOpen: (id: number) => void }) {
 function DcBlock({ dc, match, onOpen }: { dc: DataCenter; match: (t: Task, n: number) => boolean; onOpen: (id: number) => void }) {
   const g = useGrouped(dc.id, match)
   return (
-    <section className="rounded-md bg-white p-2 ring-1 ring-slate-200 sm:p-3">
-      <header className="flex items-center gap-2 px-1 pb-2">
-        <h2 className="text-base font-semibold text-slate-900">{dc.name}</h2>
-        <span className="text-[13px] text-slate-500">{dc.code}</span>
-        <a href={href({ page: 'dc', id: dc.id })} className="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-[13px] font-semibold text-link-600 hover:bg-link-50">
+    <section className="space-y-2">
+      <header className="flex items-center gap-2 px-1">
+        <h2 className="text-base font-semibold text-fg">{dc.name}</h2>
+        <span className="text-[13px] text-fg-2">{dc.code}</span>
+        <a href={href({ page: 'dc', id: dc.id })} className="ml-auto inline-flex min-h-9 items-center gap-1 rounded px-2 text-[13px] font-semibold text-link-600 hover:bg-link-50">
           打开 <ArrowRight className="size-4" />
         </a>
       </header>
-      <div className="space-y-3">
-        <TodayBox dcId={dc.id} today={g.today} done={g.done} onOpen={onOpen} />
-        <PendingBox open={g.open} onOpen={onOpen} className="px-0 sm:px-0" />
-      </div>
+      <TodayBox dcId={dc.id} today={g.today} done={g.done} onOpen={onOpen} />
+      <PendingBox open={g.open} onOpen={onOpen} />
     </section>
   )
 }
 
 /* ---------- 已完成组 ---------- */
+
+function ListSection({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded bg-white shadow-card">
+      <h2 className="flex h-12 items-center gap-1.5 border-b border-line-soft px-4 text-base font-semibold text-fg">
+        {title} <span className="font-normal text-fg-2">{count}</span>
+      </h2>
+      <div className="divide-y divide-line-soft">{children}</div>
+    </section>
+  )
+}
 
 export function DonePage({ onOpen }: { onOpen: (id: number) => void }) {
   const tasks = useStore((s) => s.tasks)
@@ -230,27 +268,62 @@ export function DonePage({ onOpen }: { onOpen: (id: number) => void }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:min-h-11">
-        <h1 className="hidden text-lg font-semibold text-slate-900 sm:block">已完成</h1>
-        <span className="text-[13px] text-slate-500">每天美中 03:00 把前一天划掉的任务移到这里</span>
+        <PageTitle>已完成</PageTitle>
+        <span className="text-[13px] text-fg-2">每天美中 03:00 把前一天划掉的任务移到这里</span>
       </div>
       <ChipTabs
         items={[{ id: 'all', label: '全部', count: archived.length }, ...dcs.map((d) => ({ id: d.id, label: d.name, count: archived.filter((t) => t.dcId === d.id).length }))]}
         value={dc}
         onChange={setDc}
       />
-      {list.length === 0 && <Panel><p className="p-8 text-center text-sm text-slate-500">还没有归档的任务</p></Panel>}
+      {list.length === 0 && <p className="rounded bg-white p-8 text-center text-sm text-fg-2 shadow-card">还没有归档的任务</p>}
       {[...byDay].map(([day, items]) => (
-        <section key={day} className="rounded-md bg-white p-2 ring-1 ring-slate-200 sm:p-3">
-          <h2 className="px-1 pb-1 text-sm font-bold text-slate-900">
-            {day} <span className="font-semibold text-slate-500">{items.length} 条</span>
-          </h2>
-          <div className="grid gap-x-4 md:grid-cols-2">
-            {items.map((t) => (
-              <TaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} showDc />
-            ))}
-          </div>
-        </section>
+        <ListSection key={day} title={day} count={items.length}>
+          {items.map((t) => (
+            <TaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} showDc />
+          ))}
+        </ListSection>
       ))}
+    </div>
+  )
+}
+
+/* ---------- 我发的：发任务的人确认有没有人领、做到哪一步 ---------- */
+
+export function MinePage({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => void }) {
+  const me = useMe()
+  const tasks = useStore((s) => s.tasks)
+  const mine = tasks.filter((t) => t.creatorId === me.id)
+  const active = mine.filter((t) => t.doneAt === null).sort((a, b) => b.createdAt - a.createdAt)
+  const finished = mine.filter((t) => t.doneAt !== null).sort((a, b) => b.doneAt! - a.doneAt!)
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:min-h-11">
+        <PageTitle>我发的</PageTitle>
+        <span className="text-[13px] text-fg-2">你发布的任务有没有人领、做到哪一步，都在这里，不用再私聊问</span>
+      </div>
+      {mine.length === 0 && (
+        <div className="rounded bg-white p-8 text-center shadow-card">
+          <p className="text-sm text-fg-2">你还没有发布过任务</p>
+          <button onClick={onNew} className="mt-3 min-h-11 px-3 text-sm font-semibold text-brand-600 hover:underline">
+            发布第一条任务
+          </button>
+        </div>
+      )}
+      {active.length > 0 && (
+        <ListSection title="还没做完" count={active.length}>
+          {active.map((t) => (
+            <TaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} showDc mode="mine" />
+          ))}
+        </ListSection>
+      )}
+      {finished.length > 0 && (
+        <ListSection title="已划掉 / 已完成" count={finished.length}>
+          {finished.map((t) => (
+            <TaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} showDc mode="mine" />
+          ))}
+        </ListSection>
+      )}
     </div>
   )
 }

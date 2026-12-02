@@ -15,6 +15,8 @@ export interface DataCenter {
   name: string
   /** 短代码，例如 DAL */
   code: string
+  /** 机房当地时区（IANA），截止时间按它显示 */
+  tz: string
 }
 
 export type Urgency = 'P1' | 'P2' | 'P3' | 'P4'
