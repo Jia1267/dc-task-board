@@ -25,6 +25,8 @@ interface State {
   lastSeen: Record<string, string>
   /** 每个人打开过的任务，用来去掉"新"标记 */
   opened: Record<string, number[]>
+  /** 每个结束了的周期，在 03:00 那一刻各机房的变化（之后再加入今天也不改这里的数字） */
+  summaries: Record<string, Record<string, { archived: number; back: number }>>
 
   login: (id: string) => void
   logout: () => void
@@ -40,6 +42,8 @@ interface State {
   reset: () => void
   markSeen: (cycle: string) => void
   markOpened: (id: number) => void
+  /** 给刚结束的周期拍一张快照；已经拍过就不动 */
+  snapshot: (cycle: string) => void
 }
 
 export const now = () => Date.now() + useStore.getState().clockOffset
@@ -52,6 +56,7 @@ const fresh = () => ({
   // 演示：所有账号都从"今天"开始，快进到 03:00 后每个人登录都能看到自己的变化摘要
   lastSeen: Object.fromEntries(SEED_USERS.map((u) => [u.id, cycleOf(Date.now())])),
   opened: {},
+  summaries: {},
 })
 
 export const useStore = create<State>()(
@@ -118,6 +123,24 @@ export const useStore = create<State>()(
         reset: () => set(fresh()),
 
         markSeen: (cycle) => set((s) => ({ lastSeen: { ...s.lastSeen, [me()]: cycle } })),
+
+        snapshot: (cycle) =>
+          set((s) => {
+            if (s.summaries[cycle]) return s
+            const byDc = Object.fromEntries(
+              s.dcs.map((dc) => {
+                const own = s.tasks.filter((t) => t.dcId === dc.id)
+                return [
+                  dc.id,
+                  {
+                    archived: own.filter((t) => t.doneAt !== null && cycleOf(t.doneAt) === cycle).length,
+                    back: own.filter((t) => t.doneAt === null && t.pickedCycle === cycle).length,
+                  },
+                ]
+              }),
+            )
+            return { summaries: { ...s.summaries, [cycle]: byDc } }
+          }),
 
         markOpened: (id) =>
           set((s) => {

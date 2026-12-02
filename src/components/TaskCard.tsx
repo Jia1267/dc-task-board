@@ -157,9 +157,14 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
 
 /** 「我发的」里每行右侧：进展只用文字 */
 function MineStatus({ t, state, first }: { t: Task; state: ReturnType<typeof taskState>; first: (id: string | null) => string }) {
+  // 过了 03:00 的"open"分三种：之前有人加入过但没做完 / 指派了人还没加入 / 真的没人领
   const [text, cls] =
     state === 'open'
-      ? ['还没人领', 'text-fg-2']
+      ? t.pickedBy
+        ? [`${first(t.pickedBy)} ${carriedOver(t, now()) ? '昨天' : '之前'}加入，没做完`, 'font-semibold text-amber-700']
+        : t.assigneeId
+          ? ['还没加入今天', 'text-fg-2']
+          : ['还没人领', 'text-fg-2']
       : state === 'today'
         ? [`${first(t.pickedBy)} 已加入今天`, 'font-semibold text-brand-700']
         : state === 'doneToday'

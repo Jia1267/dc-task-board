@@ -8,8 +8,8 @@ import { Avatar, Dialog, btn } from './bits'
 import { UrgencyText, dueLabel, useTaskActions } from './TaskCard'
 
 const QUICK = ['做了一半，明天继续', '等待备件', '需要客户确认时间', '已联系客户']
-/** 有鼠标/触控板的设备才提示 Enter 发送；手机键盘没有这个概念 */
-const FINE_POINTER = matchMedia('(pointer: fine)').matches
+/** 电脑宽度才提示 Enter 发送；手机键盘的回车不是"发送"的意思，提示只会误导 */
+const wide = () => matchMedia('(min-width: 1024px)').matches
 
 const STATE_LABEL = {
   today: { text: '今天', cls: 'bg-brand-50 text-brand-700' },
@@ -173,7 +173,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
                   send()
                 }
               }}
-              placeholder={FINE_POINTER ? '写备注：进度、遇到的问题…（Enter 发送）' : '写备注：进度、遇到的问题…'}
+              placeholder={wide() ? '写备注：进度、遇到的问题…（Enter 发送）' : '写备注：进度、遇到的问题…'}
               className="block min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] outline-none placeholder:text-fg-3"
             />
             <button onClick={send} disabled={!text.trim()} aria-label="发送备注" title="发送" className="mb-0.5 flex size-11 shrink-0 items-center justify-center rounded text-brand-600 hover:bg-brand-50 disabled:text-fg-3 disabled:hover:bg-transparent">

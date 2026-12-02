@@ -5,7 +5,7 @@ import { Avatar, Dialog, OField, OSelect, btn, oInput } from './components/bits'
 import { Login, Logo } from './components/Login'
 import { TaskDrawer } from './components/TaskDrawer'
 import { TaskForm } from './components/TaskForm'
-import { US_ZONES, cycleOf, fmtCT, nextRollover } from './domain/cycle'
+import { US_ZONES, cycleOf, cycleStart, fmtCT, nextRollover } from './domain/cycle'
 import { taskState } from './domain/task'
 import { useMe, useNow, useStore } from './store'
 import { href, toast, useRoute, useToast, type Route } from './ui'
@@ -32,19 +32,23 @@ function RolloverBanner() {
   const cycle = cycleOf(n)
   const lastSeen = useStore((s) => s.lastSeen[me.id])
   const dcs = useStore((s) => s.dcs)
-  const tasks = useStore((s) => s.tasks)
   const markSeen = useStore((s) => s.markSeen)
+  const snapshot = useStore((s) => s.snapshot)
+  const summary = useStore((s) => (lastSeen ? s.summaries[lastSeen] : undefined))
   // 没有记录的账号：从今天开始算，不弹
   useEffect(() => {
     if (!lastSeen) markSeen(cycle)
   }, [lastSeen, cycle, markSeen])
-  if (!lastSeen || lastSeen === cycle) return null
+  // 刚过 03:00 第一次渲染就把数字定住：之后有人重新加入今天，摘要也不变
+  useEffect(() => {
+    snapshot(cycleOf(cycleStart(n) - 1))
+    if (lastSeen && lastSeen !== cycle) snapshot(lastSeen)
+  }, [n, lastSeen, cycle, snapshot])
+  if (!lastSeen || lastSeen === cycle || !summary) return null
 
   const scope = me.dcId ? dcs.filter((d) => d.id === me.dcId) : dcs
   const lines = scope.map((dc) => {
-    const own = tasks.filter((t) => t.dcId === dc.id)
-    const archived = own.filter((t) => t.doneAt !== null && cycleOf(t.doneAt) === lastSeen).length
-    const back = own.filter((t) => t.doneAt === null && t.pickedCycle === lastSeen).length
+    const { archived, back } = summary[dc.id] ?? { archived: 0, back: 0 }
     return `${dc.name} ${archived} 条划掉的进入已完成，${back} 条没做完的回到待处理`
   })
   return (
