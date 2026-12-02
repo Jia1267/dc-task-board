@@ -34,7 +34,7 @@ export function Panel({ title, info, actions, children, className = '' }: { titl
   return (
     <section className={`rounded-md bg-white shadow-card ${className}`}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
+        <header className="flex flex-wrap items-center gap-3 px-3 pt-3 pb-2 sm:px-5 sm:pt-4 sm:pb-3">
           <h2 className="flex items-center gap-1.5 text-lg font-semibold text-slate-800">
             {title}
             {info && (
@@ -51,18 +51,18 @@ export function Panel({ title, info, actions, children, className = '' }: { titl
   )
 }
 
-/** 概况数字块：浅色图标方块 + 数字 + 标签 */
-export function StatTile({ icon: Icon, tone, value, label, sub }: { icon: typeof Info; tone: string; value: ReactNode; label: string; sub?: string }) {
+/** 概况数字块：浅色图标方块 + 数字 + 标签。手机上四个排一行，只留数字和标签 */
+export function StatTile({ icon: Icon, tone, value, label }: { icon: typeof Info; tone: string; value: ReactNode; label: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-md bg-white p-3 shadow-card ring-1 ring-slate-100 sm:gap-4 sm:p-4">
-      <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg sm:size-12 ${tone}`}>
-        <Icon className="size-5 sm:size-6" />
+    <div className="flex flex-col items-center gap-1 rounded-md bg-white px-1 py-2.5 text-center shadow-card ring-1 ring-slate-100 xl:flex-row xl:gap-4 xl:p-4 xl:text-left">
+      <span className={`hidden size-12 shrink-0 items-center justify-center rounded-lg xl:flex ${tone}`}>
+        <Icon className="size-6" />
       </span>
       <div className="min-w-0">
-        <div className="text-2xl font-semibold leading-none tabular-nums text-slate-800">{value}</div>
-        <div className="mt-1.5 text-sm leading-tight text-slate-500">
+        <div className="text-xl font-semibold leading-none tabular-nums text-slate-800 xl:text-2xl">{value}</div>
+        <div className="mt-1.5 flex items-center justify-center gap-1 text-xs leading-tight text-slate-500 xl:justify-start xl:text-sm">
+          <span className={`rounded p-0.5 xl:hidden ${tone}`}><Icon className="size-3" /></span>
           {label}
-          {sub && <span className="text-slate-400"> · {sub}</span>}
         </div>
       </div>
     </div>

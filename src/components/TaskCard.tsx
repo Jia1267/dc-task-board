@@ -1,10 +1,10 @@
-import { Check, Clock, Highlighter, MessageSquare, Server } from 'lucide-react'
+import { Check, Highlighter, MessageSquare } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { fmtCT, fmtRelative } from '../domain/cycle'
 import { URGENCY, canWork, isOverdue, taskState } from '../domain/task'
 import type { Task } from '../domain/types'
 import { now, useMe, useStore } from '../store'
 import { toast } from '../ui'
-import { Avatar, UrgencyChip } from './bits'
 
 export function useTaskActions() {
   const users = useStore((s) => s.users)
@@ -30,6 +30,13 @@ export function useTaskActions() {
   }
 }
 
+/**
+ * 紧凑任务卡：2–3 行。
+ *  第 1 行：完成圈 + 标题 + 圈选按钮
+ *  第 2 行：紧急程度 · 编号 · 对象 · 截止 · 指派给
+ *  第 3 行（有才显示）：最新一条备注，单行
+ * 其余信息点开看详情。
+ */
 export function TaskCard({ task: t, onOpen, showDc }: { task: Task; onOpen: () => void; showDc?: boolean }) {
   const me = useMe()
   const dcs = useStore((s) => s.dcs)
@@ -43,126 +50,83 @@ export function TaskCard({ task: t, onOpen, showDc }: { task: Task; onOpen: () =
   const assignee = users.find((u) => u.id === t.assigneeId)
   const dc = dcs.find((d) => d.id === t.dcId)
   const isDone = t.doneAt !== null
+  const u = URGENCY[t.urgency]
 
   const shell =
     state === 'today'
-      ? 'bg-amber-50 ring-2 ring-amber-400/70 shadow-card'
+      ? 'bg-amber-50 ring-2 ring-amber-400/70'
       : isDone
         ? 'bg-slate-50 ring-1 ring-slate-200'
         : 'bg-white shadow-card ring-1 ring-slate-200/70 hover:shadow-raised'
 
-  return (
-    <article className={`group relative overflow-hidden rounded-md transition-shadow ${shell}`}>
-      {/* 左侧色条 = 紧急程度 */}
-      {!isDone && <span className={`absolute inset-y-0 left-0 w-1 ${URGENCY[t.urgency].dot}`} />}
+  const meta: ReactNode[] = []
+  if (!isDone) meta.push(<span key="u" className="inline-flex items-center gap-1 font-semibold"><span className={`size-2 rounded-full ${u.dot}`} />{u.label}</span>)
+  meta.push(<span key="id" className="tabular-nums text-slate-400">#{t.id}</span>)
+  if (showDc && dc) meta.push(<span key="dc" className="font-semibold text-slate-600">{dc.code}</span>)
+  if (t.target) meta.push(<span key="tg" className="truncate">{t.target.split(' · ')[0]}</span>)
+  if (isDone) meta.push(<span key="dn" className="text-green-700">{name(t.doneBy)} {fmtCT(t.doneAt!).slice(6)} 完成</span>)
+  else if (t.due)
+    meta.push(
+      <span key="due" className={overdue ? 'font-semibold text-red-600' : ''}>
+        {overdue ? `逾期 ${fmtRelative(t.due, n).replace('前', '')}` : `截止 ${fmtCT(t.due)}`}
+      </span>,
+    )
+  if (!isDone) meta.push(<span key="as" className="text-slate-600">→ {assignee ? assignee.name : `${dc?.code} 机房`}</span>)
+  if (state === 'today' && !mine) meta.push(<span key="pk" className="font-semibold text-amber-800">{name(t.pickedBy)} 今天做</span>)
 
-      <div className="flex gap-3 p-3.5 pl-4">
-        {/* 划掉：机房本人是可点的勾选框；其他人只看状态 */}
-        {mine ? (
-          <button
-            onClick={() => done(t)}
-            aria-label={isDone ? `恢复 #${t.id}` : `划掉 #${t.id}（标记完成）`}
-            title={isDone ? '恢复为未完成' : '划掉：标记完成'}
-            className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors sm:size-5 ${
-              isDone ? 'border-green-600 bg-green-600 text-white' : 'border-slate-300 bg-white hover:border-green-600 hover:bg-green-50'
-            }`}
-          >
-            {isDone && <Check className="size-3.5" strokeWidth={3} />}
-          </button>
-        ) : (
-          <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${isDone ? 'border-green-600 bg-green-600 text-white' : 'border-slate-200 bg-white'}`}>
+  return (
+    <article className={`relative flex items-start gap-2.5 rounded-md py-2.5 pr-2.5 pl-3 transition-shadow ${shell}`}>
+      {!isDone && <span className={`absolute inset-y-0 left-0 w-1 rounded-l-md ${u.dot}`} />}
+
+      {/* 划掉：机房本人是可点的勾选框；其他人只看状态 */}
+      {mine ? (
+        <button
+          onClick={() => done(t)}
+          aria-label={isDone ? `恢复 #${t.id}` : `划掉 #${t.id}（标记完成）`}
+          title={isDone ? '恢复为未完成' : '划掉：标记完成'}
+          className="-m-1.5 shrink-0 p-1.5"
+        >
+          <span className={`flex size-5 items-center justify-center rounded-full border-2 transition-colors ${isDone ? 'border-green-600 bg-green-600 text-white' : 'border-slate-300 bg-white hover:border-green-600 hover:bg-green-50'}`}>
             {isDone && <Check className="size-3.5" strokeWidth={3} />}
           </span>
-        )}
-
-        <button onClick={onOpen} className="min-w-0 flex-1 text-left">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="font-semibold tabular-nums text-slate-400">#{t.id}</span>
-            {showDc && dc && <span className="rounded bg-slate-200/70 px-1.5 font-semibold text-slate-600">{dc.code}</span>}
-            <span className="truncate">
-              {t.type} · {t.subType}
-            </span>
-            {!isDone && (
-              <span className="ml-auto shrink-0">
-                <UrgencyChip u={t.urgency} />
-              </span>
-            )}
-          </div>
-
-          <h3 className={`mt-1 text-[15px] font-semibold leading-snug ${isDone ? 'struck font-medium text-slate-500' : 'text-slate-800'}`}>{t.title}</h3>
-
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-            {t.target && (
-              <span className="inline-flex items-center gap-1">
-                <Server className="size-3.5" />
-                {t.target.split(' · ')[0]}
-              </span>
-            )}
-            {t.due && !isDone && (
-              <span className={`inline-flex items-center gap-1 ${overdue ? 'rounded bg-red-50 px-1 font-semibold text-red-600' : ''}`}>
-                <Clock className="size-3.5" />
-                {overdue ? `已逾期 ${fmtRelative(t.due, n).replace('前', '')}` : `截止 ${fmtCT(t.due)}`}
-              </span>
-            )}
-            {isDone && (
-              <span className="inline-flex items-center gap-1 text-green-700">
-                <Check className="size-3.5" />
-                {name(t.doneBy)} · {fmtCT(t.doneAt!)}
-              </span>
-            )}
-          </div>
-
-          <div className="mt-2.5 flex items-center gap-1.5 text-xs text-slate-500">
-            <span className="text-slate-700">{name(t.creatorId)}</span>
-            <span className="text-slate-300">→</span>
-            {assignee ? (
-              <span className="inline-flex items-center gap-1 text-slate-700">
-                <Avatar user={assignee} size="sm" />
-                {assignee.name}
-              </span>
-            ) : (
-              <span className="text-slate-700">{dc?.name} 机房</span>
-            )}
-            {t.notes.length > 0 && (
-              <span className="ml-auto inline-flex items-center gap-1 text-slate-400">
-                <MessageSquare className="size-3.5" />
-                {t.notes.length}
-              </span>
-            )}
-          </div>
-
-          {lastNote && !isDone && (
-            <p className="mt-2 line-clamp-2 border-l-2 border-slate-300 pl-2 text-xs text-slate-600">
-              <b className="font-semibold">{name(lastNote.by)}：</b>
-              {lastNote.text}
-            </p>
-          )}
         </button>
-      </div>
+      ) : (
+        <span className={`flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${isDone ? 'border-green-600 bg-green-600 text-white' : 'border-slate-200 bg-white'}`}>
+          {isDone && <Check className="size-3.5" strokeWidth={3} />}
+        </span>
+      )}
+
+      <button onClick={onOpen} className="min-w-0 flex-1 text-left">
+        <h3 className={`line-clamp-2 text-[15px] font-semibold leading-5 ${isDone ? 'struck font-medium text-slate-500' : 'text-slate-800'}`}>{t.title}</h3>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-4 text-slate-500 [&>*+*]:before:mr-2 [&>*+*]:before:text-slate-300 [&>*+*]:before:content-['·']">
+          {meta}
+        </div>
+        {lastNote && !isDone && (
+          <p className="mt-1 flex items-center gap-1 text-xs leading-4 text-slate-500">
+            <MessageSquare className="size-3 shrink-0 text-slate-400" />
+            <span className="truncate">
+              <b className="font-semibold text-slate-600">{name(lastNote.by).split(' ')[0]}：</b>
+              {lastNote.text}
+            </span>
+            {t.notes.length > 1 && <span className="shrink-0 text-slate-400">+{t.notes.length - 1}</span>}
+          </p>
+        )}
+      </button>
 
       {/* 圈选：只在会改变结果时出现——机房本人、且没划掉 */}
-      {!isDone && (mine || state === 'today') && (
-        <div className={`flex items-center justify-between gap-2 border-t px-4 py-2 ${state === 'today' ? 'border-amber-200 bg-amber-100/60' : 'border-slate-100'}`}>
-          {state === 'today' ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800">
-              <Highlighter className="size-3.5" />
-              {t.pickedBy === me.id ? '我今天做' : `${name(t.pickedBy)} 今天做`}
-            </span>
-          ) : (
-            <span className="text-xs text-slate-400">今天能完成吗？</span>
-          )}
-          {mine &&
-            (state === 'today' ? (
-              <button onClick={() => pick(t)} className="rounded px-2 py-1 text-xs font-semibold text-amber-900/70 hover:bg-amber-200/60">
-                取消圈选
-              </button>
-            ) : (
-              <button onClick={() => pick(t)} className="inline-flex items-center gap-1 rounded bg-amber-400 px-3 py-1.5 text-xs font-semibold text-amber-950 shadow-sm hover:bg-amber-300 sm:py-1">
-                <Highlighter className="size-3.5" />
-                圈选：今天做
-              </button>
-            ))}
-        </div>
+      {mine && !isDone && (
+        <button
+          onClick={() => pick(t)}
+          aria-pressed={state === 'today'}
+          aria-label={state === 'today' ? `取消圈选 #${t.id}` : `圈选 #${t.id}：今天做`}
+          title={state === 'today' ? '已圈选今天做，点击取消' : '圈选：今天做'}
+          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded px-2 text-xs font-semibold transition-colors ${
+            state === 'today' ? 'bg-amber-400 text-amber-950 hover:bg-amber-300' : 'text-amber-700 ring-1 ring-amber-300 hover:bg-amber-50'
+          }`}
+        >
+          <Highlighter className="size-3.5" />
+          {state === 'today' ? '今天做' : '圈选'}
+        </button>
       )}
     </article>
   )

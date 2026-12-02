@@ -65,13 +65,13 @@ function Summary({ dcId, title }: { dcId?: string; title: string }) {
   const n = useNow()
   return (
     <Panel title={title} info="按美中时间（America/Chicago）计算，每天 03:00 切换到新的一天">
-      <p className="-mt-1 px-5 text-center text-sm text-slate-500 sm:text-left">
+      <p className="-mt-1 hidden px-5 text-sm text-slate-500 sm:block">
         美中时间 {fmtCT(n)} · 下一次自动归档 {fmtCT(nextRollover(n))}
       </p>
-      <div className="grid grid-cols-2 gap-3 p-4 sm:gap-4 sm:p-5 xl:grid-cols-4">
+      <div className="grid grid-cols-4 gap-2 p-3 sm:gap-4 sm:p-5">
         <StatTile icon={Highlighter} tone="bg-amber-50 text-amber-600" value={s.today} label="今天做" />
         <StatTile icon={Inbox} tone="bg-link-50 text-link-600" value={s.open} label="待处理" />
-        <StatTile icon={CheckCircle2} tone="bg-green-50 text-green-600" value={s.doneToday} label="今天已划掉" />
+        <StatTile icon={CheckCircle2} tone="bg-green-50 text-green-600" value={s.doneToday} label="已划掉" />
         <StatTile icon={AlarmClock} tone="bg-red-50 text-red-600" value={s.overdue} label="已逾期" />
       </div>
     </Panel>
@@ -92,13 +92,13 @@ function Section({ state, tasks, onOpen, hint, column }: { state: keyof typeof S
   return (
     <section className={column ? 'flex flex-col overflow-hidden rounded-md bg-canvas' : ''}>
       {column && <span className={`h-1 ${s.bar}`} />}
-      <h3 className={`flex items-center gap-2 text-sm font-semibold ${s.tone} ${column ? 'px-3 pt-3 pb-2.5' : 'mb-2.5'}`}>
+      <h3 className={`flex items-center gap-2 text-sm font-semibold ${s.tone} ${column ? 'px-3 pt-3 pb-2.5' : 'mb-2'}`}>
         <Icon className="size-4" />
         {s.title}
         <span className="rounded-full bg-white px-2 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">{tasks.length}</span>
         {hint && <span className="ml-auto text-xs font-normal text-slate-400">{hint}</span>}
       </h3>
-      <div className={`space-y-2.5 ${column ? 'px-3 pb-3' : ''}`}>
+      <div className={`space-y-2 ${column ? 'px-2 pb-2 sm:px-3 sm:pb-3' : ''}`}>
         {tasks.length ? (
           tasks.map((t) => <TaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} />)
         ) : (
@@ -166,8 +166,8 @@ function DcColumn({ dc, match, onOpen }: { dc: DataCenter; match: (t: Task) => b
         </a>
       }
     >
-      <p className="-mt-2 px-5 text-xs text-slate-500">{staff.length ? `机房人员：${staff.map((u) => u.name).join('、')}` : '暂无机房人员'}</p>
-      <div className="space-y-6 p-4 sm:p-5">
+      <p className="-mt-1.5 px-3 text-xs text-slate-500 sm:px-5">{staff.length ? `机房人员：${staff.map((u) => u.name).join('、')}` : '暂无机房人员'}</p>
+      <div className="space-y-5 p-3 sm:p-5">
         <Section state="today" tasks={g.today} onOpen={onOpen} />
         <Section state="open" tasks={g.open} onOpen={onOpen} />
         <Section state="doneToday" tasks={g.doneToday} onOpen={onOpen} hint="03:00 后进入已完成" />
@@ -189,7 +189,7 @@ export function DcBoard({ dcId, onOpen }: { dcId: string; onOpen: (id: number) =
     <div className="space-y-5">
       <Summary dcId={dcId} title={`${dc.name}（${dc.code}）今日概况`} />
       <Panel title="任务看板">
-        <div className="space-y-4 px-4 pb-5 sm:px-5">
+        <div className="space-y-4 px-3 pb-3 sm:px-5 sm:pb-5">
           <p className="-mt-1 text-sm text-slate-500">
             {works ? '从"待处理"里圈选今天能完成的任务，做完点左边的圆圈划掉。' : `你可以查看和写备注；圈选和划掉由 ${dc.name} 机房同事操作。`}
           </p>
@@ -221,7 +221,7 @@ export function DonePage({ onOpen }: { onOpen: (id: number) => void }) {
   }
   return (
     <Panel title="已完成">
-      <div className="space-y-5 px-4 pb-5 sm:px-5">
+      <div className="space-y-5 px-3 pb-3 sm:px-5 sm:pb-5">
         <p className="-mt-1 text-sm text-slate-500">划掉的任务在第二天美中时间 03:00 后自动移到这里，按完成日期排列。</p>
         <ChipTabs
           items={[{ id: 'all', label: '全部', count: archived.length }, ...dcs.map((d) => ({ id: d.id, label: d.name, count: archived.filter((t) => t.dcId === d.id).length }))]}
@@ -236,7 +236,7 @@ export function DonePage({ onOpen }: { onOpen: (id: number) => void }) {
               <span className="font-normal text-slate-400">{items.length} 项</span>
               <span className="h-px flex-1 bg-slate-200" />
             </h3>
-            <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
               {items.map((t) => (
                 <TaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} showDc />
               ))}
