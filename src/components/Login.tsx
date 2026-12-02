@@ -1,6 +1,21 @@
-import { CheckCircle2, Highlighter, Send } from 'lucide-react'
+import { CheckCircle2, ChevronRight, Highlighter, Send } from 'lucide-react'
 import { useStore } from '../store'
 import { Avatar } from './bits'
+
+export function Logo({ compact }: { compact?: boolean }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <img src="./favicon.svg" alt="" className="size-8" />
+      {!compact && <span className="text-[15px] font-bold uppercase leading-none tracking-wide text-white">DC Task Board</span>}
+    </span>
+  )
+}
+
+const STEPS = [
+  { icon: Send, title: '发布', text: '有账号的同事都能发任务，指定数据中心' },
+  { icon: Highlighter, title: '圈选', text: '机房同事圈出今天要做的，高亮显示' },
+  { icon: CheckCircle2, title: '划掉', text: '做完划掉，美中 03:00 后进入已完成' },
+]
 
 export function Login() {
   const users = useStore((s) => s.users)
@@ -13,64 +28,65 @@ export function Login() {
   ].filter((g) => g.list.length)
 
   return (
-    <div className="min-h-dvh grid lg:grid-cols-[1fr_520px]">
-      <section className="hidden lg:flex flex-col justify-between bg-brand-600 text-white p-12">
-        <div className="flex items-center gap-2 font-semibold">
-          <img src="./favicon.svg" alt="" className="size-7" /> 数据中心任务面板
-        </div>
-        <div className="max-w-md">
-          <h1 className="text-3xl font-semibold leading-tight">
-            所有机房任务，
-            <br />
-            放在一个大家都看得见的地方。
-          </h1>
-          <ol className="mt-10 space-y-6 text-brand-100">
-            <li className="flex gap-3">
-              <Send className="size-5 shrink-0 text-white" />
-              <span><b className="text-white">发布</b>：任何同事都能发任务，并指定给某个数据中心。</span>
-            </li>
-            <li className="flex gap-3">
-              <Highlighter className="size-5 shrink-0 text-white" />
-              <span><b className="text-white">圈选</b>：机房同事圈出今天要做的，会高亮显示。</span>
-            </li>
-            <li className="flex gap-3">
-              <CheckCircle2 className="size-5 shrink-0 text-white" />
-              <span><b className="text-white">划掉</b>：做完一项划一项，美中时间凌晨 03:00 后自动进入"已完成"。</span>
-            </li>
-          </ol>
-        </div>
-        <p className="text-sm text-brand-100">样板演示 · 数据只保存在你的浏览器</p>
-      </section>
+    <div className="min-h-dvh">
+      <header className="flex h-14 items-center bg-ink px-4 shadow-md">
+        <Logo />
+      </header>
 
-      <section className="flex flex-col justify-center p-6 sm:p-10 bg-white">
-        <h2 className="text-xl font-semibold">选择一个演示账号登录</h2>
-        <p className="mt-1 text-sm text-slate-500">正式版会直接使用公司面板账号登录，这里点一下就能体验不同角色。</p>
-        <div className="mt-6 space-y-5">
-          {groups.map((g) => (
-            <div key={g.title}>
-              <h3 className="text-xs font-medium text-slate-500 mb-2">{g.title}</h3>
-              <div className="grid sm:grid-cols-2 gap-2">
-                {g.list.map((u) => (
-                  <button
-                    key={u.id}
-                    onClick={() => login(u.id)}
-                    className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 text-left hover:border-brand-500 hover:bg-brand-50 transition-colors"
-                  >
-                    <Avatar user={u} />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium truncate">{u.name}</span>
-                      <span className="block text-xs text-slate-500 truncate">
-                        {u.dept}
-                        {u.role === 'tech' ? ' · 可圈选/划掉' : ' · 可发布任务'}
+      <main className="mx-auto grid max-w-5xl gap-6 p-4 py-8 sm:p-8 lg:grid-cols-[1fr_1.25fr] lg:py-14">
+        <section className="lg:pt-6">
+          <span className="inline-block rounded bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">样板演示</span>
+          <h1 className="mt-3 text-3xl font-semibold leading-tight text-slate-800">数据中心任务面板</h1>
+          <p className="mt-2 text-slate-500">原来私聊给维护人员的任务，现在都发布在这里，大家都看得见。</p>
+          <ol className="mt-8 space-y-3">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="flex items-center gap-4 rounded-md bg-white p-4 shadow-card">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                  <s.icon className="size-5" />
+                </span>
+                <div>
+                  <div className="font-semibold text-slate-800">
+                    {i + 1}. {s.title}
+                  </div>
+                  <div className="text-sm text-slate-500">{s.text}</div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="rounded-md bg-white shadow-card">
+          <div className="border-b border-slate-200 px-6 py-4">
+            <h2 className="text-lg font-semibold text-slate-800">选择演示账号登录</h2>
+            <p className="mt-0.5 text-sm text-slate-500">正式版直接用公司面板账号登录。点一下即可体验不同角色。</p>
+          </div>
+          <div className="space-y-5 p-6">
+            {groups.map((g) => (
+              <div key={g.title}>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">{g.title}</h3>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {g.list.map((u) => (
+                    <button
+                      key={u.id}
+                      onClick={() => login(u.id)}
+                      className="group flex items-center gap-3 rounded-md border border-slate-200 p-3 text-left transition-colors hover:border-brand-500 hover:bg-brand-50"
+                    >
+                      <Avatar user={u} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold text-slate-800">{u.name}</span>
+                        <span className="block truncate text-xs text-slate-500">
+                          {u.dept} · {u.role === 'tech' ? '圈选 / 划掉' : '发布任务'}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                ))}
+                      <ChevronRight className="size-4 text-slate-300 group-hover:text-brand-600" />
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      </main>
     </div>
   )
 }

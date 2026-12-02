@@ -1,16 +1,26 @@
 @import "tailwindcss";
 
+/* 视觉语言跟公司员工面板一致：Material 风格、深色顶栏、紫色主色、浅蓝导航选中 */
 @theme {
-  --font-sans: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
-  --color-brand-50: #f1edff;
-  --color-brand-100: #e2daff;
-  --color-brand-500: #5b3df0;
-  --color-brand-600: #4b2bd1;
-  --color-brand-700: #3d22ad;
+  --font-sans: "Source Sans 3", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --color-ink: #212121;
+  --color-canvas: #f4f5f7;
+  --color-brand-50: #f0edff;
+  --color-brand-100: #e1dbff;
+  --color-brand-500: #5a3ee0;
+  --color-brand-600: #4a2fd1;
+  --color-brand-700: #3b22b0;
+  --color-link-50: #e3edfc;
+  --color-link-600: #1e6fd9;
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-raised: 0 4px 14px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
 }
 
 html { -webkit-tap-highlight-color: transparent; }
-body { @apply bg-slate-100 text-slate-900 antialiased; }
+body { @apply bg-canvas text-slate-800 antialiased; }
 
-/* 划掉：有颜色的删除线，比纯灰色更像"手动划掉" */
-.struck { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: rgb(22 163 74 / 0.7); }
+/* 划掉：有颜色的删除线，像手动划掉 */
+.struck { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: rgb(22 163 74 / 0.75); }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
