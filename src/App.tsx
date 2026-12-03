@@ -176,16 +176,20 @@ function Shell() {
       <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
         {bottom.map((item) => {
           const Icon = item.icon
-          const active = item.route ? isActive(item.route) : false
-          const cls = `flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${active ? 'font-semibold text-brand-600' : item.action ? 'font-semibold text-brand-600' : 'text-fg-2'}`
+          // 看别的机房时算在「全部机房」下面；当前页是底栏里唯一的紫色
+          const active = item.label === '全部机房' ? route.page === 'overview' || (route.page === 'dc' && route.id !== me.dcId) : item.route ? isActive(item.route) : false
+          const cls = `flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${active ? 'font-semibold text-brand-600' : 'text-fg-2'}`
           return item.route ? (
             <a key={item.label} href={href(item.route)} aria-current={active ? 'page' : undefined} className={cls}>
               <Icon className="size-5" />
               {item.label}
             </a>
           ) : (
-            <button key={item.label} onClick={item.action} className={cls}>
-              <Icon className="size-5" />
+            // 「发布」是动作不是页面：加号放进实心圆，文字保持中性
+            <button key={item.label} onClick={item.action} className={`${cls} justify-center`}>
+              <span className="-my-1 flex size-7 items-center justify-center rounded-full bg-brand-600 text-white shadow-sm">
+                <Icon className="size-4" strokeWidth={2.5} />
+              </span>
               {item.label}
             </button>
           )

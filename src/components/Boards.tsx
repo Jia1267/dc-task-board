@@ -68,8 +68,22 @@ function DcSwitch({ value, onAddDc }: { value: string; onAddDc?: () => void }) {
 
 const dateFmt = new Intl.DateTimeFormat('zh-CN', { timeZone: 'America/Chicago', month: 'long', day: 'numeric', weekday: 'short' })
 
-/** 滚到看板里第一个「今天」或「待处理」区 */
-const scrollToZone = (zone: 'today' | 'open') => document.querySelector(`[data-zone="${zone}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+/**
+ * 带到看板里第一个「今天」或「待处理」区：看不全就滚过去，然后边框闪一下说"就是这里"。
+ * 已经在屏幕上也闪，点了一定有回应。
+ */
+function showZone(zone: 'today' | 'open') {
+  // 等清除筛选后的这次渲染完成再量位置
+  setTimeout(() => {
+    const el = document.querySelector<HTMLElement>(`[data-zone="${zone}"]`)
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    const navH = document.querySelector('nav.fixed')?.getBoundingClientRect().height ?? 0
+    if (r.top < 72 || r.top > innerHeight - navH - 120) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    el.animate([{ boxShadow: '0 0 0 0 rgb(90 96 230 / 0)' }, { boxShadow: '0 0 0 3px rgb(90 96 230 / 0.9)', offset: 0.3 }, { boxShadow: '0 0 0 0 rgb(90 96 230 / 0)' }], { duration: 1100, easing: 'ease-out' })
+  }, 30)
+}
 
 /**
  * 欢迎横幅：整块只讲当前在看的范围（某个机房 / 全部机房）。
@@ -91,8 +105,9 @@ function Welcome({ dcId, view, setView }: { dcId?: string; view: View; setView: 
   const line = today ? `${who}今天还有 ${today} 条要做完` : doneToday ? `✓ ${who}今天的 ${doneToday} 条都划掉了` : `${who}今天还没有加入任务`
 
   const stats = [
-    { key: 'today', label: '今天还剩', short: '今天', v: today, act: () => scrollToZone('today'), hint: '滚到今天' },
-    { key: 'open', label: '待处理', short: '待处理', v: open, act: () => scrollToZone('open'), hint: '滚到待处理' },
+    // 先清掉逾期筛选，这样看到的条数和按钮上的数字一致
+    { key: 'today', label: '今天还剩', short: '今天', v: today, act: () => (setView({ ...view, overdueOnly: false }), showZone('today')), hint: '看今天的任务' },
+    { key: 'open', label: '待处理', short: '待处理', v: open, act: () => (setView({ ...view, overdueOnly: false }), showZone('open')), hint: '看待处理的任务' },
     {
       key: 'overdue',
       label: '已逾期',
