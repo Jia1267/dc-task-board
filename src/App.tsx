@@ -90,6 +90,26 @@ function Shell() {
     return () => removeEventListener('popstate', on)
   }, [hasPanel])
 
+  // 任务直达链接 #/task/12088（从 Rocket.Chat 点进来）：回到任务所在机房，并打开这个任务
+  useEffect(() => {
+    const go = () => {
+      const m = location.hash.match(/^#\/task\/(\d+)/)
+      if (!m) return
+      const id = Number(m[1])
+      const t = useStore.getState().tasks.find((x) => x.id === id)
+      if (!t) {
+        location.replace('#/')
+        toast(`没找到任务 #${id}。样板的数据只存在各自的浏览器里，别人新发的任务这里看不到`)
+        return
+      }
+      location.replace(href({ page: 'dc', id: t.dcId }))
+      open(id)
+    }
+    go()
+    addEventListener('hashchange', go)
+    return () => removeEventListener('hashchange', go)
+  }, [open])
+
   // 机房同事打开时直接进自己的机房
   useEffect(() => {
     if (me.dcId && (location.hash === '' || location.hash === '#/')) location.replace(href({ page: 'dc', id: me.dcId }))

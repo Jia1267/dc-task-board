@@ -19,7 +19,8 @@ function useView() {
   const [view, setView] = useState<View>({ overdueOnly: false, q: '' })
   const match = (t: Task, n: number) => {
     if (view.overdueOnly && !isOverdue(t, n)) return false
-    if (view.q) return `${t.id} ${t.title} ${t.target} ${t.description}`.toLowerCase().includes(view.q.toLowerCase())
+    // 输入「#12088」也能搜到编号
+    if (view.q) return `${t.id} ${t.title} ${t.target} ${t.description}`.toLowerCase().includes(view.q.trim().replace(/^#/, '').toLowerCase())
     return true
   }
   return { view, setView, match }

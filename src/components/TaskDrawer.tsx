@@ -1,4 +1,4 @@
-import { Check, Pencil, Plus, Send, Undo2 } from 'lucide-react'
+import { Check, Copy, Pencil, Plus, Send, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { fmtCT, fmtIn, fmtRelative, tzAbbr } from '../domain/cycle'
 import { canEdit, canWork, carriedOver, taskState } from '../domain/task'
@@ -6,6 +6,7 @@ import { useMe, useNow, useStore } from '../store'
 import { toast } from '../ui'
 import { Avatar, Dialog, btn } from './bits'
 import { UrgencyText, dueLabel, useTaskActions } from './TaskCard'
+import type { User } from '../domain/types'
 
 const QUICK = ['做了一半，明天继续', '等待备件', '需要客户确认时间', '已联系客户']
 /** 没发出的备注按"人 + 任务"留着，关掉详情再打开还在（刷新页面后不保留） */
@@ -85,7 +86,6 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
     ['类型', t.subType === 'Other' ? t.type : `${t.type} · ${t.subType}`],
     ...(t.target ? [['对象', t.target] as [string, ReactNode]] : []),
     ...(t.quantity > 1 ? [['数量', t.quantity] as [string, ReactNode]] : []),
-    ['编号', `#${t.id}`],
     ...(state === 'today' ? [['加入今天', name(t.pickedBy)] as [string, ReactNode]] : []),
     ...(t.doneAt ? [['划掉', `${name(t.doneBy)} · ${fmtCT(t.doneAt)}`] as [string, ReactNode]] : []),
   ]
@@ -121,6 +121,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
       title={
         <span className="flex items-center gap-2 text-base">
           <span className={`rounded px-2 py-0.5 text-[13px] font-semibold ${STATE_LABEL[state].cls}`}>{STATE_LABEL[state].text}</span>
+          <span className="text-[15px] font-normal tabular-nums text-fg-2">#{t.id}</span>
           {carriedOver(t, n) && <span className="text-[13px] text-amber-700">昨天没做完</span>}
         </span>
       }
@@ -148,6 +149,12 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
           </h2>
           <p className="mt-1.5 flex flex-wrap gap-x-1.5 text-[13px] text-neutral-600 [&>*+*]:before:mr-1.5 [&>*+*]:before:text-neutral-300 [&>*+*]:before:content-['·']">{meta}</p>
           {!mine && state !== 'archived' && <p className="mt-2 text-[13px] text-neutral-500">由 {dc?.name} 机房同事加入今天和划掉；你可以写备注。</p>}
+          <RcShare
+            id={t.id}
+            title={t.title}
+            facts={[STATE_LABEL[state].text, `${dc?.name} 机房`, assignee && `给 ${assignee.name}`, due && !t.doneAt && due.text].filter(Boolean).join(' · ')}
+            me={me}
+          />
         </div>
 
         {t.description && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-neutral-800">{t.description}</p>}
@@ -222,5 +229,55 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
         </section>
       </div>
     </Dialog>
+  )
+}
+
+/** 在 Rocket.Chat 里引用这个任务：复制一行带链接的文字，同事点链接直接打开这个任务 */
+function RcShare({ id, title, facts, me }: { id: number; title: string; facts: string; me: User }) {
+  const [show, setShow] = useState(false)
+  const url = `${location.origin}${location.pathname}#/task/${id}`
+  const ref = `[#${id} ${title}](${url})`
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(ref)
+      toast(`已复制 #${id} 的引用，粘贴到 Rocket.Chat 即可；同事点链接会直接打开这个任务`)
+    } catch {
+      setShow(true)
+      toast('没能自动复制，请在下面手动选中复制')
+    }
+  }
+  return (
+    <div className="mt-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <button onClick={copy} className={`${btn.outline} min-h-11`}>
+          <Copy className="size-4" /> 复制引用，去 Rocket.Chat 问
+        </button>
+        <button onClick={() => setShow(!show)} aria-expanded={show} className="min-h-11 px-1 text-[13px] text-brand-600 hover:underline">
+          {show ? '收起示意' : '在 Rocket.Chat 里是什么样？'}
+        </button>
+      </div>
+      {show && (
+        <div className="mt-2 rounded-xl bg-neutral-50 p-3 ring-1 ring-line">
+          <p className="text-[12px] text-fg-2">Rocket.Chat 里的样子（示意，还没有接入）</p>
+          <div className="mt-2 flex gap-2.5">
+            <Avatar user={me} />
+            <div className="min-w-0 flex-1 text-[14px]">
+              <b className="font-semibold text-fg">{me.name}</b>
+              <p className="mt-0.5 text-fg">
+                <span className="text-brand-600 underline">#{id} {title}</span> 这个今天能安排吗？
+              </p>
+              <div className="mt-1.5 border-l-[3px] border-brand-500 bg-white py-1.5 pr-2 pl-2.5 text-[13px]">
+                <div className="font-semibold text-fg">#{id} {title}</div>
+                <div className="text-fg-2">{facts}</div>
+              </div>
+            </div>
+          </div>
+          <p className="mt-2.5 text-[12px] leading-5 text-fg-2">
+            现在：复制的是下面这一行，粘贴后就是一个能点的链接。正式接入后，机器人会像上面那样自动附上任务状态。
+          </p>
+          <code className="mt-1 block break-all rounded bg-white px-2 py-1 text-[12px] text-fg select-all ring-1 ring-line">{ref}</code>
+        </div>
+      )}
+    </div>
   )
 }

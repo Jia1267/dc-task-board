@@ -57,7 +57,7 @@ export function dueLabel(due: number, n: number, dc?: DataCenter): { text: strin
 /**
  * 任务行（Material 列表：一行一线，不是独立卡片），最多两行：
  *  1. 新任务紫点 + 紧急程度 + 标题（手机最多 2 行，电脑 1 行）
- *  2. 只在有内容时显示：截止 · 指派人 · 最新备注
+ *  2. 编号 · 截止 · 指派人 · 最新备注
  * 每种状态只有一个控件：待处理 → 右侧「＋ 今天做」；今天 → 左侧整列是勾选热区。
  * mode="mine"：给发任务的人看，右侧不放控件，直接写进展。
  */
@@ -80,7 +80,8 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
   /** 刚点了「＋ 今天做」、还停在待处理原位的行 */
   const leavingOpen = ghost?.from === 'open'
 
-  const parts: ReactNode[] = []
+  // 编号放最前：在 Rocket.Chat 里说「#12088」时，一眼能对上
+  const parts: ReactNode[] = [<span key="id" className="tabular-nums text-fg-3">#{t.id}</span>]
   if (showDc) parts.push(<span key="dc" className="font-semibold">{dc?.code}</span>)
   if (isDone) parts.push(<span key="dn">{first(t.doneBy)} {fmtIn(t.doneAt!, dc?.tz ?? 'America/Chicago').slice(6)} 划掉</span>)
   else if (t.due) {
@@ -146,11 +147,9 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
           {!isDone && <UrgencyText t={t} />}
           {t.title}
         </h3>
-        {parts.length > 0 && (
-          <div className="mt-0.5 flex min-w-0 items-center gap-x-1.5 overflow-hidden whitespace-nowrap text-[13px] leading-5 text-fg-2 [&>*+*]:before:mr-1.5 [&>*+*]:before:text-fg-3 [&>*+*]:before:content-['·']">
-            {parts}
-          </div>
-        )}
+        <div className="mt-0.5 flex min-w-0 items-center gap-x-1.5 overflow-hidden whitespace-nowrap text-[13px] leading-5 text-fg-2 [&>*+*]:before:mr-1.5 [&>*+*]:before:text-fg-3 [&>*+*]:before:content-['·']">
+          {parts}
+        </div>
       </button>
       {right}
     </article>
