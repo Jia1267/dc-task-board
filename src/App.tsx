@@ -48,15 +48,16 @@ function RolloverBanner() {
   const scope = me.dcId ? dcs.filter((d) => d.id === me.dcId) : dcs
   const lines = scope.map((dc) => {
     const { archived, back } = summary[dc.id] ?? { archived: 0, back: 0 }
-    return `${dc.name} ${archived} 条划掉的进入已完成，${back} 条没做完的回到待处理`
+    return `${dc.name} ${archived} 条进入已完成，${back} 条回到待处理`
   })
   return (
-    <div role="status" className="mb-4 flex items-start gap-3 rounded-xl bg-brand-50 px-4 py-3 text-sm text-fg ring-1 ring-brand-100">
+    <div role="status" className="mb-3 flex items-center gap-3 rounded-xl bg-brand-50 px-3 py-1.5 text-[13px] text-fg ring-1 ring-brand-100 sm:mb-4 sm:items-start sm:px-4 sm:py-3 sm:text-sm">
       <div className="flex-1">
         <b className="font-semibold">新的一天（美中 03:00）：</b>
-        {lines.join('；')}。{me.dcId && '没做完的在待处理的「昨天没做完」里，需要重新加入今天。'}
+        {lines.join('；')}。
+        {me.dcId && <span className="max-sm:hidden">没做完的在待处理的「昨天没做完」里，需要重新加入今天。</span>}
       </div>
-      <button onClick={() => markSeen(cycle)} className="-my-1.5 min-h-9 shrink-0 rounded-lg px-2 font-semibold text-brand-600 hover:bg-brand-100">
+      <button onClick={() => markSeen(cycle)} className="min-h-11 shrink-0 rounded-lg px-2 font-semibold text-brand-600 hover:bg-brand-100 sm:-my-2.5">
         知道了
       </button>
     </div>
@@ -138,7 +139,7 @@ function Shell() {
                 href={href(item.route)}
                 aria-current={item.active ? 'page' : undefined}
                 className={`flex h-11 items-center gap-2 rounded-xl px-5 text-base transition-colors ${
-                  item.active ? 'bg-white font-semibold text-brand-600 shadow-sm' : 'text-white hover:bg-white/15'
+                  item.active ? 'bg-white text-brand-600 shadow-sm' : 'text-white hover:bg-white/15'
                 }`}
               >
                 <item.icon className="size-5" />
@@ -166,7 +167,7 @@ function Shell() {
         <div className="min-h-[calc(100dvh-3.5rem)] rounded-t-3xl bg-white px-3 pt-4 pb-24 sm:min-h-[calc(100dvh-4.75rem)] sm:rounded-3xl sm:p-6 lg:pb-6">
           <RolloverBanner />
           {route.page === 'overview' && <Overview onOpen={open} onAddDc={addDc} />}
-          {route.page === 'dc' && <DcBoard dcId={route.id} onOpen={open} onAddDc={addDc} />}
+          {route.page === 'dc' && <DcBoard key={route.id} dcId={route.id} onOpen={open} onAddDc={addDc} />}
           {route.page === 'done' && <DonePage onOpen={open} />}
           {route.page === 'mine' && <MinePage onOpen={open} onNew={() => setPanel({ kind: 'new' })} />}
         </div>
@@ -332,12 +333,12 @@ function ToastView() {
               t.undo!()
               clear()
             }}
-            className="shrink-0 font-semibold text-amber-300 hover:underline"
+            className="-my-2 min-h-11 shrink-0 rounded-lg px-3 font-semibold text-amber-300 hover:bg-white/10"
           >
             撤销
           </button>
         )}
-        <button onClick={clear} aria-label="关闭提示" className="shrink-0 text-white/50 hover:text-white">
+        <button onClick={clear} aria-label="关闭提示" className="-my-2 -mr-2 flex size-11 shrink-0 items-center justify-center text-white/50 hover:text-white">
           <X className="size-4" />
         </button>
       </div>

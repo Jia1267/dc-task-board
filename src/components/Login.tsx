@@ -38,18 +38,13 @@ export function Login() {
           <span className="inline-block rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">样板演示</span>
           <h1 className="mt-3 text-3xl font-semibold leading-tight text-neutral-800">数据中心任务面板</h1>
           <p className="mt-2 text-neutral-500">原来私聊给维护人员的任务，现在都发布在这里，大家都看得见。</p>
-          <ol className="mt-8 space-y-3">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="flex items-center gap-4 rounded-xl bg-white p-4 shadow-card">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600">
-                  <s.icon className="size-5" />
+          <ol className="mt-6 space-y-2.5">
+            {STEPS.map((s) => (
+              <li key={s.title} className="flex items-center gap-2.5 text-[15px] text-fg-2">
+                <s.icon className="size-4 shrink-0 text-brand-600" />
+                <span>
+                  <span className="text-fg">{s.title}</span>：{s.text}
                 </span>
-                <div>
-                  <div className="font-semibold text-neutral-800">
-                    {i + 1}. {s.title}
-                  </div>
-                  <div className="text-sm text-neutral-500">{s.text}</div>
-                </div>
               </li>
             ))}
           </ol>

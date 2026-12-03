@@ -19,7 +19,9 @@
   --color-link-50: #eef0fe;
   --color-link-600: #5a60e6;
   /* 卡片：很淡的描边 + 一点点阴影，不是浮起来的 Material 卡片 */
-  --shadow-card: 0 0 0 1px #eceef3, 0 1px 2px rgb(16 24 40 / 0.04);
+  --shadow-card: 0 0 0 1px #eceef3;
+  /* 列表里的红只用这一个 */
+  --color-danger: #e5484d;
   --shadow-raised: 0 4px 14px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
 }
 
@@ -27,7 +29,8 @@ html { -webkit-tap-highlight-color: transparent; }
 body { @apply bg-canvas text-fg antialiased; }
 
 /* 顶栏和页面底色：蓝 → 紫，白色面板浮在上面 */
-.hub-bg { background: linear-gradient(90deg, #6a80f4 0%, #8a6cf1 100%) fixed; }
+.hub-bg { background: linear-gradient(90deg, #6a80f4 0%, #8a6cf1 100%); }
+@media (min-width: 640px) { .hub-bg { background-attachment: fixed; } }
 /* 欢迎横幅：比底色更饱和一点，在白色面板里跳出来 */
 .hub-banner { background: linear-gradient(90deg, #5b6ef0 0%, #9468f0 100%); }
 

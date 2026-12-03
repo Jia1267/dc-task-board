@@ -4,15 +4,13 @@ import { URGENCY } from '../domain/task'
 import type { Urgency, User } from '../domain/types'
 import { useToast } from '../ui'
 
-const PALETTE = ['bg-violet-600', 'bg-sky-600', 'bg-emerald-600', 'bg-amber-600', 'bg-rose-600', 'bg-teal-600', 'bg-indigo-600']
 
 export function Avatar({ user, size = 'md' }: { user?: User; size?: 'sm' | 'md' }) {
-  const n = user ? [...user.id].reduce((a, c) => a + c.charCodeAt(0), 0) : 0
   const cls = size === 'sm' ? 'size-5 text-[10px]' : 'size-8 text-xs'
   return (
     <span
       title={user?.name}
-      className={`${cls} ${PALETTE[n % PALETTE.length]} inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white`}
+      className={`${cls} inline-flex shrink-0 items-center justify-center rounded-full bg-brand-100 font-semibold text-brand-700`}
     >
       {user ? user.name.slice(0, 1).toUpperCase() : '?'}
     </span>

@@ -98,7 +98,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
       title={
         <span className="flex items-center gap-2 text-base">
           <span className={`rounded px-2 py-0.5 text-[13px] font-semibold ${STATE_LABEL[state].cls}`}>{STATE_LABEL[state].text}</span>
-          {carriedOver(t, n) && <span className="text-[13px] font-semibold text-amber-700">昨天没做完</span>}
+          {carriedOver(t, n) && <span className="text-[13px] text-amber-700">昨天没做完</span>}
         </span>
       }
       footer={

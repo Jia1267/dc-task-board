@@ -36,18 +36,19 @@ export function useTaskActions() {
 
 /** 紧急程度只用文字：紧急 = 红色粗体，高 = 深色粗体，普通 / 低 不标 */
 export function UrgencyText({ t }: { t: Task }) {
-  if (t.urgency === 'P1') return <span className="mr-1.5 font-bold text-red-600">紧急</span>
-  if (t.urgency === 'P2') return <span className="mr-1.5 font-bold text-fg">高</span>
+  if (t.urgency === 'P1') return <span className="mr-1.5 font-semibold text-danger">紧急</span>
+  if (t.urgency === 'P2') return <span className="mr-1.5 text-fg-2">高 ·</span>
   return null
 }
 
 /** 截止时间：按任务所在机房的当地时间并写明时区；6 小时内改说还剩多久；过了说逾期多久 */
 export function dueLabel(due: number, n: number, dc?: DataCenter): { text: string; cls: string } {
   const left = due - n
-  if (left < 0) return { text: `逾期 ${fmtRelative(due, n).replace('前', '')}`, cls: 'font-semibold text-red-600' }
+  if (left < 0) return { text: `逾期 ${fmtRelative(due, n).replace('前', '')}`, cls: 'font-semibold text-danger' }
   if (left <= 6 * HOUR) {
     const text = left >= HOUR ? `还剩 ${Math.round(left / HOUR)} 小时` : `还剩 ${Math.max(1, Math.round(left / 60_000))} 分钟`
-    return { text, cls: 'font-semibold text-red-700' }
+    // 只有 2 小时内才标红；红色留给真的来不及的
+    return { text, cls: left <= 2 * HOUR ? 'text-danger' : 'text-fg' }
   }
   const tz = dc?.tz ?? 'America/Chicago'
   return { text: `截止 ${fmtIn(due, tz)} ${tzAbbr(tz)}`, cls: '' }
@@ -87,7 +88,7 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
     parts.push(<span key="due" className={d.cls}>{d.text}</span>)
   }
   if (!isDone && assignee)
-    parts.push(assignee.id === me.id ? <span key="as" className="font-semibold text-brand-700">给我</span> : <span key="as">{assignee.name}</span>)
+    parts.push(assignee.id === me.id ? <span key="as" className="text-brand-700">给我</span> : <span key="as">{assignee.name}</span>)
   if (!isDone && lastNote && mode === 'board')
     parts.push(
       <span key="nt" className="inline-flex min-w-0 items-center gap-1">
@@ -132,12 +133,16 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
 
   const row = (
     <article
-      className={`flex min-h-[52px] items-stretch gap-1 ${leavingOpen ? 'pointer-events-none bg-brand-50' : 'hover:bg-black/[0.03]'} ${arrived ? 'animate-[arrive_700ms_ease-out]' : ''}`}
+      className={`flex min-h-11 items-stretch gap-1 ${leavingOpen ? 'pointer-events-none bg-brand-50' : 'hover:bg-black/[0.03]'} ${arrived ? 'animate-[arrive_700ms_ease-out]' : ''}`}
     >
       {left}
-      <button onClick={onOpen} className={`min-w-0 flex-1 py-2 text-left ${left ? '' : 'pl-3'} ${right ? '' : 'pr-3'}`}>
+      <button onClick={onOpen} className={`min-w-0 flex-1 py-1.5 text-left sm:py-2 ${left ? '' : 'pl-3'} ${right ? '' : 'pr-3'}`}>
         <h3 className={`line-clamp-2 text-[15px] leading-5 lg:line-clamp-1 ${isDone ? 'struck text-fg-2' : 'text-fg'}`}>
-          {!isDone && isNew(t, me, opened, n) && <span aria-label="新任务" title="今天新发布，你还没打开过" className="mr-1.5 inline-block size-1.5 -translate-y-0.5 rounded-full bg-brand-600" />}
+          {!isDone && isNew(t, me, opened, n) && (
+            <span title="今天新发布，你还没打开过" className="mr-1.5 inline-block -translate-y-px rounded bg-brand-50 px-1 text-[11px] leading-4 text-brand-700 ring-1 ring-brand-100">
+              新
+            </span>
+          )}
           {!isDone && <UrgencyText t={t} />}
           {t.title}
         </h3>
