@@ -153,6 +153,16 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
           {parts}
         </div>
         {mode === 'mine' && <MineStatus t={t} state={state} first={first} className="mt-0.5 block sm:hidden" />}
+        {/* 发任务的人最想看的是回复：最新一条备注单独一行，带时间 */}
+        {mode === 'mine' && lastNote && (
+          <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[13px] leading-5 text-fg-2">
+            <MessageSquare className="size-3.5 shrink-0" />
+            <span className="truncate">
+              {first(lastNote.by)}: {lastNote.text}
+            </span>
+            <span className="shrink-0 text-fg-3">· {fmtRelative(lastNote.at, n)}</span>
+          </div>
+        )}
       </button>
       {right}
     </article>
