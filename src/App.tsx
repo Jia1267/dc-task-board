@@ -148,7 +148,7 @@ function Shell() {
           {/* 手机：顶栏直接写当前页面 */}
           <div className="min-w-0 leading-tight sm:hidden">
             <div className="truncate text-[15px] font-semibold">{pageTitle}</div>
-            <div className="text-[11px] text-white/75">{fmtCT(n).slice(6)} CT · archives 03:00</div>
+            <div className="truncate text-[11px] text-white/75">{fmtCT(n).slice(6)} CT</div>
           </div>
           <DemoBadge />
           <nav aria-label="Main navigation" className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 lg:flex">
@@ -167,8 +167,8 @@ function Shell() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            <button onClick={() => setPanel({ kind: 'new' })} className="hidden h-10 items-center gap-1.5 rounded-lg border border-white/60 px-3.5 text-sm font-semibold text-white hover:bg-white/15 sm:inline-flex">
-              <Plus className="size-4" /> New Task
+            <button onClick={() => setPanel({ kind: 'new' })} className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-white/60 px-2.5 text-sm font-semibold text-white hover:bg-white/15 sm:h-10 sm:gap-1.5 sm:px-3.5">
+              <Plus className="size-4" /> New<span className="max-sm:hidden"> Task</span>
             </button>
             <div className="flex items-center gap-2 px-1.5" title={`${me.name} · ${me.dept}`}>
               <Avatar user={me} />
@@ -248,9 +248,9 @@ function DemoBadge() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${offset ? 'border-amber-300 bg-amber-300 text-amber-950' : 'border-white/30 text-white/70 hover:border-white/60 hover:text-white'}`}
+        className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-semibold ${offset ? 'border-amber-300 bg-amber-300 text-amber-950' : 'border-white/30 text-white/70 hover:border-white/60 hover:text-white'}`}
       >
-        Demo{offset ? ' · fast-forwarded' : ''}
+        Demo{offset ? <span className="max-sm:hidden"> · fast-forwarded</span> : null}
       </button>
       {open && (
         <div className="z-40 bg-white p-4 text-fg shadow-raised max-sm:fixed max-sm:inset-x-3 max-sm:top-14 sm:absolute sm:left-0 sm:top-9 sm:w-72 rounded-xl">
