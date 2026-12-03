@@ -15,15 +15,48 @@ interface View {
   q: string
 }
 
+/**
+ * 一个搜索框覆盖：编号、标题、对象、描述、备注、发布人 / 指派人 / 加入的人 / 划掉的人。
+ * 空格分开的几个词要同时命中；「#12088」也能搜到编号。
+ */
+function useSearch(q: string) {
+  const users = useStore((s) => s.users)
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean).map((w) => w.replace(/^#/, ''))
+  const nm = (id: string | null) => users.find((u) => u.id === id)?.name ?? ''
+  return (t: Task) => {
+    if (words.length === 0) return true
+    const hay = [t.id, t.title, t.target, t.description, ...t.notes.map((x) => x.text), nm(t.creatorId), nm(t.assigneeId), nm(t.pickedBy), nm(t.doneBy)].join(' ').toLowerCase()
+    return words.every((w) => hay.includes(w))
+  }
+}
+
 function useView() {
   const [view, setView] = useState<View>({ overdueOnly: false, q: '' })
-  const match = (t: Task, n: number) => {
-    if (view.overdueOnly && !isOverdue(t, n)) return false
-    // 输入「#12088」也能搜到编号
-    if (view.q) return `${t.id} ${t.title} ${t.target} ${t.description}`.toLowerCase().includes(view.q.trim().replace(/^#/, '').toLowerCase())
-    return true
-  }
+  const search = useSearch(view.q)
+  const match = (t: Task, n: number) => (!view.overdueOnly || isOverdue(t, n)) && search(t)
   return { view, setView, match }
+}
+
+/** 一直看得见的搜索框；有字时右侧给清除 */
+function SearchBox({ value, onChange, label, className = '' }: { value: string; onChange: (v: string) => void; label: string; className?: string }) {
+  return (
+    <label className={`relative block ${className}`}>
+      <Search className="pointer-events-none absolute left-3 top-3 size-4 text-fg-2" />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && value && (e.stopPropagation(), onChange(''))}
+        aria-label={label}
+        placeholder="搜编号、标题、备注、人名"
+        className="h-10 w-full rounded-full border border-line bg-white pl-9 pr-10 text-sm outline-none placeholder:text-fg-3 focus:border-brand-600 focus:ring-1 focus:ring-brand-600"
+      />
+      {value && (
+        <button onClick={() => onChange('')} aria-label="清除搜索" className="absolute right-0 top-0 flex size-10 items-center justify-center rounded-full text-fg-2 hover:text-fg">
+          <X className="size-4" />
+        </button>
+      )}
+    </label>
+  )
 }
 
 /** 电脑上的页标题；手机上标题在顶栏里 */
@@ -159,7 +192,6 @@ const filterLabel = (view: View) => [view.overdueOnly && '「已逾期」', view
 
 /** 列表上方一行：标题 + 生效中的筛选（一直看得见，可清除）+ 搜索 */
 function Toolbar({ title, scopeName, view, setView }: { title: string; scopeName: string; view: View; setView: (v: View) => void }) {
-  const [searching, setSearching] = useState(false)
   return (
     <div className="flex min-h-11 flex-wrap items-center gap-2">
       <h2 className="mr-1 text-lg font-semibold text-fg sm:text-xl">{title}</h2>
@@ -168,34 +200,7 @@ function Toolbar({ title, scopeName, view, setView }: { title: string; scopeName
           只看已逾期 · 清除 <X className="size-3.5" />
         </button>
       )}
-      <div className="ml-auto flex items-center">
-        {searching ? (
-          <label className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-fg-2" />
-            <input
-              autoFocus
-              value={view.q}
-              onChange={(e) => setView({ ...view, q: e.target.value })}
-              placeholder={`在 ${scopeName} 中搜索`}
-              className="h-9 w-44 rounded-full border border-line bg-white pl-8 pr-8 text-sm outline-none placeholder:text-fg-3 focus:border-brand-600 focus:ring-1 focus:ring-brand-600 sm:w-60"
-            />
-            <button
-              onClick={() => {
-                setView({ ...view, q: '' })
-                setSearching(false)
-              }}
-              aria-label="关闭搜索"
-              className="absolute right-2 top-2 rounded p-0.5 text-fg-2 hover:text-fg"
-            >
-              <X className="size-4" />
-            </button>
-          </label>
-        ) : (
-          <button onClick={() => setSearching(true)} aria-label={`在 ${scopeName} 中搜索`} title={`在 ${scopeName} 中搜索`} className="flex size-10 items-center justify-center rounded-full text-fg-2 hover:bg-brand-50 hover:text-brand-600">
-            <Search className="size-5" />
-          </button>
-        )}
-      </div>
+      <SearchBox value={view.q} onChange={(q) => setView({ ...view, q })} label={`在 ${scopeName} 中搜索`} className="min-w-40 flex-1 sm:ml-auto sm:max-w-80" />
     </div>
   )
 }
@@ -415,7 +420,9 @@ export function DonePage({ onOpen }: { onOpen: (id: number) => void }) {
   const dcs = useStore((s) => s.dcs)
   const n = useNow()
   const [dc, setDc] = useState<string>('all')
-  const archived = tasks.filter((t) => taskState(t, n) === 'archived')
+  const [q, setQ] = useState('')
+  const search = useSearch(q)
+  const archived = tasks.filter((t) => taskState(t, n) === 'archived' && search(t))
   const list = archived.filter((t) => dc === 'all' || t.dcId === dc).sort((a, b) => b.doneAt! - a.doneAt!)
   const byDay = new Map<string, Task[]>()
   for (const t of list) {
@@ -426,14 +433,20 @@ export function DonePage({ onOpen }: { onOpen: (id: number) => void }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:min-h-11">
         <PageTitle>已完成</PageTitle>
-        <span className="text-[13px] text-fg-2">每天美中 03:00 把前一天划掉的任务移到这里</span>
+        <span className="text-[13px] text-fg-2 max-sm:hidden">每天美中 03:00 把前一天划掉的任务移到这里</span>
+        <SearchBox value={q} onChange={setQ} label="在已完成中搜索" className="min-w-40 flex-1 sm:ml-auto sm:max-w-80" />
       </div>
       <ChipTabs
         items={[{ id: 'all', label: '全部', count: archived.length }, ...dcs.map((d) => ({ id: d.id, label: d.name, count: archived.filter((t) => t.dcId === d.id).length }))]}
         value={dc}
         onChange={setDc}
       />
-      {list.length === 0 && <p className="rounded-xl bg-white p-8 text-center text-sm text-fg-2 shadow-card">还没有归档的任务</p>}
+      {list.length === 0 &&
+        (q ? (
+          <div className="rounded-xl bg-white shadow-card"><FilteredEmpty label={`「${q}」`} onClear={() => setQ('')} /></div>
+        ) : (
+          <p className="rounded-xl bg-white p-8 text-center text-sm text-fg-2 shadow-card">还没有归档的任务</p>
+        ))}
       {[...byDay].map(([day, items]) => (
         <ListSection key={day} title={day} count={items.length}>
           {items.map((t) => (
@@ -450,16 +463,23 @@ export function DonePage({ onOpen }: { onOpen: (id: number) => void }) {
 export function MinePage({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => void }) {
   const me = useMe()
   const tasks = useStore((s) => s.tasks)
-  const mine = tasks.filter((t) => t.creatorId === me.id)
+  const [q, setQ] = useState('')
+  const search = useSearch(q)
+  const all = tasks.filter((t) => t.creatorId === me.id)
+  const mine = all.filter(search)
   const active = mine.filter((t) => t.doneAt === null).sort((a, b) => b.createdAt - a.createdAt)
   const finished = mine.filter((t) => t.doneAt !== null).sort((a, b) => b.doneAt! - a.doneAt!)
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:min-h-11">
         <PageTitle>我发的</PageTitle>
-        <span className="text-[13px] text-fg-2">你发布的任务有没有人领、做到哪一步，都在这里，不用再私聊问</span>
+        <span className="text-[13px] text-fg-2 max-sm:hidden">你发布的任务有没有人领、做到哪一步，都在这里，不用再私聊问</span>
+        {all.length > 0 && <SearchBox value={q} onChange={setQ} label="在我发的任务中搜索" className="min-w-40 flex-1 sm:ml-auto sm:max-w-80" />}
       </div>
-      {mine.length === 0 && (
+      {all.length > 0 && mine.length === 0 && (
+        <div className="rounded-xl bg-white shadow-card"><FilteredEmpty label={`「${q}」`} onClear={() => setQ('')} /></div>
+      )}
+      {all.length === 0 && (
         <div className="rounded-xl bg-white p-8 text-center shadow-card">
           <p className="text-sm text-fg-2">你还没有发布过任务</p>
           <button onClick={onNew} className="mt-3 min-h-11 px-3 text-sm font-semibold text-brand-600 hover:underline">
