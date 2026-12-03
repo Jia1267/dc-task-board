@@ -1,5 +1,5 @@
 import { Check, Pencil, Plus, Send, Undo2 } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { fmtCT, fmtIn, fmtRelative, tzAbbr } from '../domain/cycle'
 import { canEdit, canWork, carriedOver, taskState } from '../domain/task'
 import { useMe, useNow, useStore } from '../store'
@@ -8,6 +8,10 @@ import { Avatar, Dialog, btn } from './bits'
 import { UrgencyText, dueLabel, useTaskActions } from './TaskCard'
 
 const QUICK = ['做了一半，明天继续', '等待备件', '需要客户确认时间', '已联系客户']
+/** 没发出的备注按"人 + 任务"留着，关掉详情再打开还在（刷新页面后不保留） */
+const drafts = new Map<string, string>()
+/** 正在打开着的详情 */
+const openDrafts = new Set<string>()
 /** 电脑宽度才提示 Enter 发送；手机键盘的回车不是"发送"的意思，提示只会误导 */
 const wide = () => matchMedia('(min-width: 1024px)').matches
 
@@ -26,7 +30,26 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
   const me = useMe()
   const n = useNow()
   const { name, pick, done } = useTaskActions()
-  const [text, setText] = useState('')
+  const key = `${me.id}:${id}`
+  const [text, setTextState] = useState(() => drafts.get(key) ?? '')
+  /** 打开时就带着上次没发的草稿 */
+  const [restored] = useState(() => drafts.has(key))
+  const setText = (v: string) => {
+    setTextState(v)
+    if (v.trim()) drafts.set(key, v)
+    else drafts.delete(key)
+  }
+  // 不管是点 X、按 Esc、点遮罩还是手机返回手势关掉，只要还有没发的字就说一声。
+  // 延后一拍再看：开发模式下 React 会"卸载→马上重新挂载"一次，那次不算关闭
+  useEffect(() => {
+    openDrafts.add(key)
+    return () => {
+      openDrafts.delete(key)
+      setTimeout(() => {
+        if (!openDrafts.has(key) && drafts.get(key)) toast('备注还没发出，已存为草稿；再打开这个任务可以接着发')
+      })
+    }
+  }, [key])
   const inputRef = useRef<HTMLTextAreaElement>(null)
   if (!t) return null
 
@@ -180,6 +203,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
               <Send className="size-5" />
             </button>
           </div>
+          {restored && text.trim() && <p className="mt-1.5 text-[13px] text-amber-700">上次没发出的草稿，点发送才会发出</p>}
           {/* 快捷短语换行排列，全部看得见；点一下填进输入框，再点发送 */}
           <div className="mt-2 flex flex-wrap gap-1.5">
             {QUICK.map((q) => (
