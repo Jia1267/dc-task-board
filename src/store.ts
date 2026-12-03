@@ -113,7 +113,7 @@ export const useStore = create<State>()(
           const id = code.toLowerCase()
           const dc = { id, name, code: code.toUpperCase(), tz }
           // 演示：新机房自动带一个值班账号，方便直接试用
-          const tech: User = { id: `u-${id}`, name: `${name} 值班`, dept: `${name} 机房`, role: 'tech', dcId: id }
+          const tech: User = { id: `u-${id}`, name: `${name} On-call`, dept: `${name} DC`, role: 'tech', dcId: id }
           set((s) => ({ dcs: [...s.dcs, dc], users: [...s.users, tech], lastSeen: { ...s.lastSeen, [tech.id]: cycleOf(now()) } }))
           return id
         },
@@ -149,8 +149,8 @@ export const useStore = create<State>()(
           }),
       }
     },
-    // v3：机房改为 Dallas + Kansas。旧版本地数据直接换成新的演示数据
-    { name: 'dc-task-board/v3' },
+    // v4: English UI (subtypes renamed). Older local data is replaced by fresh demo data
+    { name: 'dc-task-board/v4' },
   ),
 )
 

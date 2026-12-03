@@ -11,13 +11,13 @@ export const SEED_DCS: DataCenter[] = [
 ]
 
 export const SEED_USERS: User[] = [
-  { id: 'u1', name: '李娜', dept: 'Support', role: 'staff' },
-  { id: 'u2', name: 'Kevin Zhang', dept: 'Operation 主管', role: 'admin' },
+  { id: 'u1', name: 'Lina Li', dept: 'Support', role: 'staff' },
+  { id: 'u2', name: 'Kevin Zhang', dept: 'Operation Lead', role: 'admin' },
   { id: 'u3', name: 'Emily Wu', dept: 'Sales', role: 'staff' },
-  { id: 'u4', name: 'Tom Rivera', dept: 'Dallas 机房', role: 'tech', dcId: 'dal' },
-  { id: 'u5', name: 'Jason Park', dept: 'Dallas 机房', role: 'tech', dcId: 'dal' },
-  { id: 'u6', name: 'Marco Diaz', dept: 'Kansas 机房', role: 'tech', dcId: 'ks' },
-  { id: 'u7', name: 'Ryan Lee', dept: 'Kansas 机房', role: 'tech', dcId: 'ks' },
+  { id: 'u4', name: 'Tom Rivera', dept: 'Dallas DC', role: 'tech', dcId: 'dal' },
+  { id: 'u5', name: 'Jason Park', dept: 'Dallas DC', role: 'tech', dcId: 'dal' },
+  { id: 'u6', name: 'Marco Diaz', dept: 'Kansas DC', role: 'tech', dcId: 'ks' },
+  { id: 'u7', name: 'Ryan Lee', dept: 'Kansas DC', role: 'tech', dcId: 'ks' },
 ]
 
 const H = 3_600_000
@@ -63,7 +63,7 @@ export function seedTasks(now: number): Task[] {
       notes: [note('u4', inToday(0.4), '已经和客户约好 14:00 关机。')],
     }),
     t({
-      id: 12090, dcId: 'dal', type: 'Hardware', subType: '电源', urgency: 'P1', creatorId: 'u2',
+      id: 12090, dcId: 'dal', type: 'Hardware', subType: 'Power', urgency: 'P1', creatorId: 'u2',
       title: 'DAL-R03-15 无法开机，检查电源',
       target: 'DAL-R03-15', assigneeId: 'u5', due: now + 3 * H,
       description: '客户反馈远程重启后再也没起来，IPMI 也连不上。先查 PDU 口和电源模块。',
@@ -79,47 +79,47 @@ export function seedTasks(now: number): Task[] {
       notes: [note('u4', start - 4 * H, '做了一半：上半部分（U1–U20）已理好，下半部分明天继续。')],
     }),
     t({
-      id: 12076, dcId: 'dal', subType: '上架/下架', urgency: 'P3', creatorId: 'u3',
+      id: 12076, dcId: 'dal', subType: 'Rack / Unrack', urgency: 'P3', creatorId: 'u3',
       title: '回收下架服务器 DAL-R05-01 ~ 04', target: 'DAL-R05-01 ~ 04', quantity: 4,
       due: start + 72 * H,
       description: '客户合同已到期，数据已确认清除。下架后放入备件区并登记。',
     }),
     t({
-      id: 12068, dcId: 'dal', type: 'Routine', subType: '盘点', urgency: 'P4', creatorId: 'u2',
+      id: 12068, dcId: 'dal', type: 'Routine', subType: 'Inventory', urgency: 'P4', creatorId: 'u2',
       title: '盘点备件库存（硬盘 / 内存）',
       description: '月底前把备件数量更新到共享表格。', due: start + 6 * 24 * H,
     }),
     t({
-      id: 12079, dcId: 'dal', type: 'Hardware', subType: '更换配件', urgency: 'P2', creatorId: 'u1',
+      id: 12079, dcId: 'dal', type: 'Hardware', subType: 'Part Replacement', urgency: 'P2', creatorId: 'u1',
       title: '更换 DAL-R10-22 故障内存（DIMM B2）', target: 'DAL-R10-22',
       pickedCycle: today, pickedBy: 'u4', doneAt: inToday(0.7), doneBy: 'u4',
       notes: [note('u4', inToday(0.7), '已更换，memtest 跑完一轮无报错。')],
     }),
     t({
-      id: 12088, dcId: 'ks', type: 'Network', subType: '网线/端口', urgency: 'P1', creatorId: 'u1',
+      id: 12088, dcId: 'ks', type: 'Network', subType: 'Cable / Port', urgency: 'P1', creatorId: 'u1',
       title: 'KS-B22-28：交换机端口 Gi0/12 闪断，检查网线',
       target: 'KS-B22-28 · 203.0.113.59', due: now + 2 * H,
       description: '监控显示过去 2 小时端口 up/down 14 次。先换网线，不行换端口。',
       pickedCycle: today, pickedBy: 'u6', createdAt: inToday(0.3),
     }),
     t({
-      id: 12084, dcId: 'ks', subType: '重装系统', urgency: 'P2', creatorId: 'u1',
+      id: 12084, dcId: 'ks', subType: 'OS Reinstall', urgency: 'P2', creatorId: 'u1',
       title: 'KS-B07-03 插入 USB 安装盘以便重装系统', target: 'KS-B07-03', assigneeId: 'u7',
       description: '客户要装 Proxmox，IPMI 挂载 ISO 太慢，请直接插 U 盘。',
     }),
     t({
-      id: 12085, dcId: 'ks', subType: '上架/下架', urgency: 'P3', creatorId: 'u2',
+      id: 12085, dcId: 'ks', subType: 'Rack / Unrack', urgency: 'P3', creatorId: 'u2',
       title: '新机上架 4 台（B30 机柜）', target: '机柜 B30', quantity: 4,
       due: start + 48 * H,
       description: '货已到仓库，上架后接好电源和上联，把 IPMI IP 发到群里。',
     }),
     t({
-      id: 12080, dcId: 'ks', type: 'Hardware', subType: '更换配件', urgency: 'P2', creatorId: 'u3',
+      id: 12080, dcId: 'ks', type: 'Hardware', subType: 'Part Replacement', urgency: 'P2', creatorId: 'u3',
       title: 'KS-B15-11 更换 RAID 卡电池', target: 'KS-B15-11',
       pickedCycle: today, pickedBy: 'u7', doneAt: inToday(0.6), doneBy: 'u7',
     }),
     t({
-      id: 12062, dcId: 'ks', type: 'Routine', subType: '巡检', urgency: 'P4', creatorId: 'u2',
+      id: 12062, dcId: 'ks', type: 'Routine', subType: 'Inspection', urgency: 'P4', creatorId: 'u2',
       title: '机房温湿度巡检并记录', due: start - 2 * H, createdAt: start - 70 * H,
     }),
     // 之前几天完成的，已在"已完成"组
@@ -132,7 +132,7 @@ export function seedTasks(now: number): Task[] {
       title: 'KS-B11-02 加装 64GB 内存', doneAt: start - 7 * H, doneBy: 'u6', createdAt: start - 40 * H,
     }),
     t({
-      id: 12041, dcId: 'dal', type: 'Hardware', subType: '更换配件', urgency: 'P1',
+      id: 12041, dcId: 'dal', type: 'Hardware', subType: 'Part Replacement', urgency: 'P1',
       title: 'DAL-R07-03 更换故障硬盘（Bay 2）', doneAt: start - 29 * H, doneBy: 'u4', createdAt: start - 34 * H,
     }),
   ]

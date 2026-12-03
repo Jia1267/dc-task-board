@@ -23,35 +23,36 @@ export function useTaskActions() {
       // 从待处理加入今天：这一行原位停一下再走，期间的第二下点击被忽略
       if (!wasToday && !moving(t.id, { from: 'open', carried: carriedOver(t, now()) })) return
       togglePick(t.id)
-      toast(wasToday ? `已把${short(t.title)}移回待处理` : `已把${short(t.title)}加入今天`, () => restorePick(t.id, t.pickedCycle, t.pickedBy))
+      toast(wasToday ? `Moved${short(t.title)}back to Pending` : `Added${short(t.title)}to Today`, () => restorePick(t.id, t.pickedCycle, t.pickedBy))
     },
     done(t: Task) {
       const wasDone = t.doneAt !== null
       if (!wasDone && taskState(t, now()) === 'today' && !moving(t.id, { from: 'today' })) return
       toggleDone(t.id)
-      toast(wasDone ? `已恢复${short(t.title)}` : `已划掉${short(t.title)} · 03:00 后进入已完成`, () => toggleDone(t.id))
+      toast(wasDone ? `Restored${short(t.title)}` : `Crossed off${short(t.title)}· moves to Closed after 03:00`, () => toggleDone(t.id))
     },
   }
 }
 
 /** 紧急程度只用文字：紧急 = 红色粗体，高 = 深色粗体，普通 / 低 不标 */
 export function UrgencyText({ t }: { t: Task }) {
-  if (t.urgency === 'P1') return <span className="mr-1.5 font-semibold text-danger">紧急</span>
-  if (t.urgency === 'P2') return <span className="mr-1.5 text-fg-2">高 ·</span>
+  if (t.urgency === 'P1') return <span className="mr-1.5 font-semibold text-danger">Urgent</span>
+  if (t.urgency === 'P2') return <span className="mr-1.5 text-fg-2">High ·</span>
   return null
 }
 
 /** 截止时间：按任务所在机房的当地时间并写明时区；6 小时内改说还剩多久；过了说逾期多久 */
 export function dueLabel(due: number, n: number, dc?: DataCenter): { text: string; cls: string } {
   const left = due - n
-  if (left < 0) return { text: `逾期 ${fmtRelative(due, n).replace('前', '')}`, cls: 'font-semibold text-danger' }
+  if (left < 0) return { text: `Overdue ${fmtRelative(due, n).replace(' ago', '')}`, cls: 'font-semibold text-danger' }
   if (left <= 6 * HOUR) {
-    const text = left >= HOUR ? `还剩 ${Math.round(left / HOUR)} 小时` : `还剩 ${Math.max(1, Math.round(left / 60_000))} 分钟`
+    const h = Math.round(left / HOUR)
+    const text = left >= HOUR ? `${h} hour${h > 1 ? 's' : ''} left` : `${Math.max(1, Math.round(left / 60_000))} min left`
     // 只有 2 小时内才标红；红色留给真的来不及的
     return { text, cls: left <= 2 * HOUR ? 'text-danger' : 'text-fg' }
   }
   const tz = dc?.tz ?? 'America/Chicago'
-  return { text: `截止 ${fmtIn(due, tz)} ${tzAbbr(tz)}`, cls: '' }
+  return { text: `Due ${fmtIn(due, tz)} ${tzAbbr(tz)}`, cls: '' }
 }
 
 /**
@@ -83,18 +84,18 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
   // 编号放最前：在 Rocket.Chat 里说「#12088」时，一眼能对上
   const parts: ReactNode[] = [<span key="id" className="tabular-nums text-fg-3">#{t.id}</span>]
   if (showDc) parts.push(<span key="dc" className="font-semibold">{dc?.code}</span>)
-  if (isDone) parts.push(<span key="dn">{first(t.doneBy)} {fmtIn(t.doneAt!, dc?.tz ?? 'America/Chicago').slice(6)} 划掉</span>)
+  if (isDone) parts.push(<span key="dn">{first(t.doneBy)} crossed off {fmtIn(t.doneAt!, dc?.tz ?? 'America/Chicago').slice(6)}</span>)
   else if (t.due) {
     const d = dueLabel(t.due, n, dc)
     parts.push(<span key="due" className={d.cls}>{d.text}</span>)
   }
   if (!isDone && assignee)
-    parts.push(assignee.id === me.id ? <span key="as" className="text-brand-700">给我</span> : <span key="as">{assignee.name}</span>)
+    parts.push(assignee.id === me.id ? <span key="as" className="text-brand-700">Assigned to me</span> : <span key="as">{assignee.name}</span>)
   if (!isDone && lastNote && mode === 'board')
     parts.push(
       <span key="nt" className="inline-flex min-w-0 items-center gap-1">
         <MessageSquare className="size-3.5 shrink-0 text-fg-2" />
-        <span className="truncate">{first(lastNote.by)}：{lastNote.text}</span>
+        <span className="truncate">{first(lastNote.by)}: {lastNote.text}</span>
       </span>,
     )
 
@@ -110,8 +111,8 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
     left = (
       <button
         onClick={() => done(t)}
-        aria-label={isDone ? `恢复：${t.title}` : `划掉：${t.title}`}
-        title={isDone ? '恢复为未完成' : '划掉：完成'}
+        aria-label={isDone ? `Restore: ${t.title}` : `Cross off: ${t.title}`}
+        title={isDone ? 'Mark as not done' : 'Cross off: done'}
         className="group/cb flex w-12 shrink-0 items-center justify-center self-stretch"
       >
         {checkbox}
@@ -120,13 +121,13 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
   else if (isDone && mode === 'board') left = <span className="flex w-12 shrink-0 items-center justify-center">{checkbox}</span>
 
   let right: ReactNode = null
-  if (leavingOpen) right = <span className="shrink-0 self-center pr-3 text-[13px] font-semibold text-brand-700">✓ 已加入今天</span>
+  if (leavingOpen) right = <span className="shrink-0 self-center pr-3 text-[13px] font-semibold text-brand-700">✓ Added to Today</span>
   else if (mine && state === 'open')
     right = (
-      <button onClick={() => pick(t)} aria-label={`把${short(t.title)}加入今天`} className="group/add flex min-h-11 min-w-[88px] shrink-0 items-center justify-center self-center pr-2">
+      <button onClick={() => pick(t)} aria-label={`Add${short(t.title)}to Today`} className="group/add flex min-h-11 min-w-[88px] shrink-0 items-center justify-center self-center pr-2">
         <span className="inline-flex h-8 items-center gap-1 rounded border border-brand-600 px-2.5 text-[13px] font-semibold text-brand-600 transition-colors group-hover/add:bg-brand-50">
           <Plus className="size-4" />
-          今天做
+          Today
         </span>
       </button>
     )
@@ -140,8 +141,8 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
       <button onClick={onOpen} className={`min-w-0 flex-1 py-1.5 text-left sm:py-2 ${left ? '' : 'pl-3'} ${right ? '' : 'pr-3'}`}>
         <h3 className={`line-clamp-2 text-[15px] leading-5 lg:line-clamp-1 ${isDone ? 'struck text-fg-2' : 'text-fg'}`}>
           {!isDone && isNew(t, me, opened, n) && (
-            <span title="今天新发布，你还没打开过" className="mr-1.5 inline-block -translate-y-px rounded bg-brand-50 px-1 text-[11px] leading-4 text-brand-700 ring-1 ring-brand-100">
-              新
+            <span title="Posted today, you haven't opened it yet" className="mr-1.5 inline-block -translate-y-px rounded bg-brand-50 px-1 text-[11px] leading-4 text-brand-700 ring-1 ring-brand-100">
+              New
             </span>
           )}
           {!isDone && <UrgencyText t={t} />}
@@ -165,14 +166,14 @@ function MineStatus({ t, state, first }: { t: Task; state: ReturnType<typeof tas
   const [text, cls] =
     state === 'open'
       ? t.pickedBy
-        ? [`${first(t.pickedBy)} ${carriedOver(t, now()) ? '昨天' : '之前'}加入，没做完`, 'font-semibold text-amber-700']
+        ? [`${first(t.pickedBy)} picked it ${carriedOver(t, now()) ? 'yesterday' : 'earlier'}, not done`, 'font-semibold text-amber-700']
         : t.assigneeId
-          ? ['还没加入今天', 'text-fg-2']
-          : ['还没人领', 'text-fg-2']
+          ? ['Not picked yet', 'text-fg-2']
+          : ['Nobody picked it', 'text-fg-2']
       : state === 'today'
-        ? [`${first(t.pickedBy)} 已加入今天`, 'font-semibold text-brand-700']
+        ? [`${first(t.pickedBy)} is on it today`, 'font-semibold text-brand-700']
         : state === 'doneToday'
-          ? [`${first(t.doneBy)} 已划掉`, 'font-semibold text-green-700']
-          : ['已完成', 'text-green-700']
+          ? [`${first(t.doneBy)} crossed it off`, 'font-semibold text-green-700']
+          : ['Closed', 'text-green-700']
   return <span className={`shrink-0 self-center pr-3 text-right text-[13px] ${cls}`}>{text}</span>
 }

@@ -48,17 +48,17 @@ function RolloverBanner() {
   const scope = me.dcId ? dcs.filter((d) => d.id === me.dcId) : dcs
   const lines = scope.map((dc) => {
     const { archived, back } = summary[dc.id] ?? { archived: 0, back: 0 }
-    return `${dc.name} ${archived} 条进入已完成，${back} 条回到待处理`
+    return `${dc.name}: ${archived} moved to Closed, ${back} back to Pending`
   })
   return (
     <div role="status" className="mb-3 flex items-center gap-3 rounded-xl bg-brand-50 px-3 py-1.5 text-[13px] text-fg ring-1 ring-brand-100 sm:mb-4 sm:items-start sm:px-4 sm:py-3 sm:text-sm">
       <div className="flex-1">
-        <b className="font-semibold">新的一天（美中 03:00）：</b>
-        {lines.join('；')}。
-        {me.dcId && <span className="max-sm:hidden">没做完的在待处理的「昨天没做完」里，需要重新加入今天。</span>}
+        <b className="font-semibold">New day (03:00 CT): </b>
+        {lines.join('; ')}. 
+        {me.dcId && <span className="max-sm:hidden">Unfinished tasks are under “Carried over from yesterday” in Pending — add them to Today again.</span>}
       </div>
       <button onClick={() => markSeen(cycle)} className="min-h-11 shrink-0 rounded-lg px-2 font-semibold text-brand-600 hover:bg-brand-100 sm:-my-2.5">
-        知道了
+        Got it
       </button>
     </div>
   )
@@ -99,7 +99,7 @@ function Shell() {
       const t = useStore.getState().tasks.find((x) => x.id === id)
       if (!t) {
         location.replace('#/')
-        toast(`没找到任务 #${id}。样板的数据只存在各自的浏览器里，别人新发的任务这里看不到`)
+        toast(`Task #${id} not found. In this demo, data lives in each person's own browser, so tasks others just posted don't show up here`)
         return
       }
       location.replace(href({ page: 'dc', id: t.dcId }))
@@ -118,25 +118,25 @@ function Shell() {
   const isActive = (r: Route) => href(r) === href(route)
   const myDc = dcs.find((d) => d.id === me.dcId)
   const routeDc = route.page === 'dc' ? dcs.find((d) => d.id === route.id) : undefined
-  const pageTitle = route.page === 'done' ? '已完成' : route.page === 'mine' ? '我发的' : routeDc ? `${routeDc.name}（${routeDc.code}）` : '全部机房'
+  const pageTitle = route.page === 'done' ? 'Closed' : route.page === 'mine' ? 'My Posts' : routeDc ? `${routeDc.name} (${routeDc.code})` : 'All DCs'
   const boardRoute: Route = myDc ? { page: 'dc', id: myDc.id } : { page: 'overview' }
   const onBoard = route.page === 'overview' || route.page === 'dc'
   const addDc = me.role === 'admin' ? () => setPanel({ kind: 'addDc' }) : undefined
 
   /* 电脑顶栏中间的导航：跟公司 Hub 的 Workspace / Live Chat / Ticket 一样 */
   const top: { route: Route; label: string; icon: typeof Building2; active: boolean }[] = [
-    { route: boardRoute, label: '任务看板', icon: LayoutGrid, active: onBoard },
-    { route: { page: 'mine' }, label: '我发的', icon: Send, active: route.page === 'mine' },
-    { route: { page: 'done' }, label: '已完成', icon: CheckCircle2, active: route.page === 'done' },
+    { route: boardRoute, label: 'Task Board', icon: LayoutGrid, active: onBoard },
+    { route: { page: 'mine' }, label: 'My Posts', icon: Send, active: route.page === 'mine' },
+    { route: { page: 'done' }, label: 'Closed', icon: CheckCircle2, active: route.page === 'done' },
   ]
 
   /* 手机底部导航：格数固定，不随机房数量变化 */
   const bottom: { route?: Route; label: string; icon: typeof Building2; action?: () => void }[] = [
-    ...(myDc ? [{ route: { page: 'dc', id: myDc.id } as Route, label: '我的机房', icon: House }] : []),
-    { route: { page: 'overview' }, label: '全部机房', icon: LayoutGrid },
-    { label: '发布', icon: Plus, action: () => setPanel({ kind: 'new' }) },
-    { route: { page: 'mine' }, label: '我发的', icon: Send },
-    { route: { page: 'done' }, label: '已完成', icon: CheckCircle2 },
+    ...(myDc ? [{ route: { page: 'dc', id: myDc.id } as Route, label: 'My DC', icon: House }] : []),
+    { route: { page: 'overview' }, label: 'All DCs', icon: LayoutGrid },
+    { label: 'New', icon: Plus, action: () => setPanel({ kind: 'new' }) },
+    { route: { page: 'mine' }, label: 'My Posts', icon: Send },
+    { route: { page: 'done' }, label: 'Closed', icon: CheckCircle2 },
   ]
 
   return (
@@ -149,10 +149,10 @@ function Shell() {
           {/* 手机：顶栏直接写当前页面 */}
           <div className="min-w-0 leading-tight sm:hidden">
             <div className="truncate text-[15px] font-semibold">{pageTitle}</div>
-            <div className="text-[11px] text-white/75">美中 {fmtCT(n).slice(6)} · 03:00 归档</div>
+            <div className="text-[11px] text-white/75">{fmtCT(n).slice(6)} CT · archives 03:00</div>
           </div>
           <DemoBadge />
-          <nav aria-label="主导航" className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 lg:flex">
+          <nav aria-label="Main navigation" className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 lg:flex">
             {top.map((item) => (
               <a
                 key={item.label}
@@ -169,13 +169,13 @@ function Shell() {
           </nav>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <button onClick={() => setPanel({ kind: 'new' })} className="hidden h-10 items-center gap-1.5 rounded-lg border border-white/60 px-3.5 text-sm font-semibold text-white hover:bg-white/15 sm:inline-flex">
-              <Plus className="size-4" /> 发布任务
+              <Plus className="size-4" /> New Task
             </button>
             <div className="flex items-center gap-2 px-1.5" title={`${me.name} · ${me.dept}`}>
               <Avatar user={me} />
               <span className="hidden text-[15px] md:inline">{me.name}</span>
             </div>
-            <button onClick={logout} title="退出，换一个演示账号" aria-label="退出登录" className="rounded-lg p-2 text-white/80 hover:bg-white/15 hover:text-white">
+            <button onClick={logout} title="Sign out to switch demo account" aria-label="Sign out" className="rounded-lg p-2 text-white/80 hover:bg-white/15 hover:text-white">
               <LogOut className="size-4" />
             </button>
           </div>
@@ -197,7 +197,7 @@ function Shell() {
         {bottom.map((item) => {
           const Icon = item.icon
           // 看别的机房时算在「全部机房」下面；当前页是底栏里唯一的紫色
-          const active = item.label === '全部机房' ? route.page === 'overview' || (route.page === 'dc' && route.id !== me.dcId) : item.route ? isActive(item.route) : false
+          const active = item.label === 'All DCs' ? route.page === 'overview' || (route.page === 'dc' && route.id !== me.dcId) : item.route ? isActive(item.route) : false
           const cls = `flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${active ? 'font-semibold text-brand-600' : 'text-fg-2'}`
           return item.route ? (
             <a key={item.label} href={href(item.route)} aria-current={active ? 'page' : undefined} className={cls}>
@@ -255,13 +255,13 @@ function DemoBadge() {
         aria-expanded={open}
         className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${offset ? 'border-amber-300 bg-amber-300 text-amber-950' : 'border-white/30 text-white/70 hover:border-white/60 hover:text-white'}`}
       >
-        样板{offset ? ' · 已快进' : ''}
+        Demo{offset ? ' · fast-forwarded' : ''}
       </button>
       {open && (
         <div className="z-40 bg-white p-4 text-fg shadow-raised max-sm:fixed max-sm:inset-x-3 max-sm:top-14 sm:absolute sm:left-0 sm:top-9 sm:w-72 rounded-xl">
-          <p className="text-sm font-semibold text-neutral-900">演示用</p>
+          <p className="text-sm font-semibold text-neutral-900">Demo controls</p>
           <p className="mt-1 text-[13px] leading-relaxed text-neutral-500">
-            数据只保存在你的浏览器里，别人看不到你的改动。现在美中 {fmtCT(n)}，下一次自动归档 {fmtCT(nextRollover(n))}。
+            Data is saved only in your browser; nobody else sees your changes. Now {fmtCT(n)} CT, next auto-archive {fmtCT(nextRollover(n))} CT.
           </p>
           <div className="mt-3 grid gap-2">
             <button
@@ -271,17 +271,17 @@ function DemoBadge() {
               }}
               className={btn.primary}
             >
-              <FastForward className="size-4" /> 快进到下一个 03:00
+              <FastForward className="size-4" /> Fast-forward to next 03:00
             </button>
             <button
               onClick={() => {
                 reset()
                 setOpen(false)
-                toast('演示数据已恢复，时钟回到现在')
+                toast('Demo data restored and clock back to now')
               }}
               className={btn.outline}
             >
-              <RotateCcw className="size-4" /> 重置演示数据
+              <RotateCcw className="size-4" /> Reset demo data
             </button>
           </div>
         </div>
@@ -301,27 +301,27 @@ function AddDc({ onClose, onDone }: { onClose: () => void; onDone: (id: string) 
   const save = () => {
     if (!ok) return
     const id = addDc(name.trim(), code.trim(), tz)
-    toast(`已添加 ${name.trim()}，并生成一个"${name.trim()} 值班"演示账号`)
+    toast(`Added ${name.trim()} and a demo account “${name.trim()} On-call”`)
     onDone(id)
   }
   return (
     <Dialog
-      title="添加数据中心"
+      title="Add data center"
       onClose={onClose}
       footer={
         <button onClick={save} disabled={!ok} className={`${btn.primary} ml-auto`}>
-          添加并打开
+          Add and open
         </button>
       }
     >
       <div className="grid gap-5 p-6 sm:grid-cols-2">
-        <OField label="名称" required>
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：New Jersey" className={oInput} />
+        <OField label="Name" required>
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. New Jersey" className={oInput} />
         </OField>
-        <OField label="代码" required error={taken ? '这个代码已被使用' : undefined} hint="2–5 个英文字母">
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="例如：NJ" className={oInput} />
+        <OField label="Code" required error={taken ? 'This code is already used' : undefined} hint="2–5 letters">
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. NJ" className={oInput} />
         </OField>
-        <OField label="当地时区" hint="截止时间按这个时区显示给机房同事" className="sm:col-span-2">
+        <OField label="Local time zone" hint="Due times are shown to DC staff in this zone" className="sm:col-span-2">
           <OSelect value={tz} onChange={setTz}>
             {Object.entries(US_ZONES).map(([z, abbr]) => (
               <option key={z} value={z}>
@@ -330,7 +330,7 @@ function AddDc({ onClose, onDone }: { onClose: () => void; onDone: (id: string) 
             ))}
           </OSelect>
         </OField>
-        <p className="text-sm text-neutral-500 sm:col-span-2">正式版里，机房人员从公司账号同步；样板会自动生成一个值班账号，方便你登录试用。</p>
+        <p className="text-sm text-neutral-500 sm:col-span-2">In production, DC staff come from company accounts. The demo creates an on-call account so you can sign in and try it.</p>
       </div>
     </Dialog>
   )
@@ -342,7 +342,7 @@ function ToastView() {
   const dialogOpen = useToast((s) => s.dialogOpen)
   useEffect(() => {
     if (!t) return
-    const timer = setTimeout(clear, t.undo ? 5000 : t.text.length > 30 ? 7000 : 3500)
+    const timer = setTimeout(clear, t.undo ? 5000 : t.text.length > 70 ? 7000 : 3500)
     return () => clearTimeout(timer)
   }, [t, clear])
   if (!t) return null
@@ -359,10 +359,10 @@ function ToastView() {
             }}
             className="-my-2 min-h-11 shrink-0 rounded-lg px-3 font-semibold text-amber-300 hover:bg-white/10"
           >
-            撤销
+            Undo
           </button>
         )}
-        <button onClick={clear} aria-label="关闭提示" className="-my-2 -mr-2 flex size-11 shrink-0 items-center justify-center text-white/50 hover:text-white">
+        <button onClick={clear} aria-label="Dismiss" className="-my-2 -mr-2 flex size-11 shrink-0 items-center justify-center text-white/50 hover:text-white">
           <X className="size-4" />
         </button>
       </div>

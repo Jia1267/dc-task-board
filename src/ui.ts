@@ -44,7 +44,7 @@ export const useToast = create<{ toast: Toast | null; dialogOpen: boolean; show:
 export const toast = (text: string, undo?: () => void) => useToast.getState().show(text, undo)
 
 /** 提示里用任务标题，不用编号；太长截断 */
-export const short = (title: string) => (title.length > 16 ? `「${title.slice(0, 16)}…」` : `「${title}」`)
+export const short = (title: string) => (title.length > 24 ? ` “${title.slice(0, 24)}…” ` : ` “${title}” `)
 
 /* ---------- 移动反馈：防连点 + 原位停留 ----------
  * 点「＋ 今天做」或勾掉后，这一行先在原位停一下（显示"✓ 已加入今天"或删除线），

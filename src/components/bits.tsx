@@ -74,7 +74,7 @@ export function Dialog({ title, onClose, children, footer, wide }: { title: Reac
       >
         <header className="flex items-center gap-3 border-b border-neutral-200 px-5 py-4 sm:px-6">
           <div className="min-w-0 flex-1 text-xl font-semibold text-neutral-800">{title}</div>
-          <button onClick={onClose} aria-label="关闭" className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100">
+          <button onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100">
             <X className="size-5" />
           </button>
         </header>

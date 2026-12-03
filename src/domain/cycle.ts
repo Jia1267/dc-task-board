@@ -65,11 +65,10 @@ export function fmtCT(ts: number): string {
 export function fmtRelative(ts: number, now: number): string {
   const diff = now - ts
   const abs = Math.abs(diff)
-  const suffix = diff >= 0 ? '前' : '后'
-  if (abs < 60_000) return '刚刚'
-  if (abs < HOUR) return `${Math.round(abs / 60_000)} 分钟${suffix}`
-  if (abs < 24 * HOUR) return `${Math.round(abs / HOUR)} 小时${suffix}`
-  return `${Math.round(abs / (24 * HOUR))} 天${suffix}`
+  if (abs < 60_000) return 'just now'
+  const [k, unit] = abs < HOUR ? [Math.round(abs / 60_000), 'min'] : abs < 24 * HOUR ? [Math.round(abs / HOUR), 'hour'] : [Math.round(abs / (24 * HOUR)), 'day']
+  const span = `${k} ${unit}${k > 1 && unit !== 'min' ? 's' : ''}`
+  return diff >= 0 ? `${span} ago` : `in ${span}`
 }
 
 /* ---------- 机房当地时间：截止时间按任务所在机房的时区显示，并写明时区 ---------- */

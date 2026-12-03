@@ -8,7 +8,7 @@ import { Avatar, Dialog, btn } from './bits'
 import { UrgencyText, dueLabel, useTaskActions } from './TaskCard'
 import type { User } from '../domain/types'
 
-const QUICK = ['做了一半，明天继续', '等待备件', '需要客户确认时间', '已联系客户']
+const QUICK = ['Half done, continuing tomorrow', 'Waiting for parts', 'Need customer to confirm a time', 'Customer contacted']
 /** 没发出的备注按"人 + 任务"留着，关掉详情再打开还在（刷新页面后不保留） */
 const drafts = new Map<string, string>()
 /** 正在打开着的详情 */
@@ -17,10 +17,10 @@ const openDrafts = new Set<string>()
 const wide = () => matchMedia('(min-width: 1024px)').matches
 
 const STATE_LABEL = {
-  today: { text: '今天', cls: 'bg-brand-50 text-brand-700' },
-  open: { text: '待处理', cls: 'bg-neutral-100 text-neutral-700' },
-  doneToday: { text: '今天已划掉', cls: 'bg-green-50 text-green-700' },
-  archived: { text: '已完成', cls: 'bg-green-50 text-green-700' },
+  today: { text: 'Today', cls: 'bg-brand-50 text-brand-700' },
+  open: { text: 'Pending', cls: 'bg-neutral-100 text-neutral-700' },
+  doneToday: { text: 'Done today', cls: 'bg-green-50 text-green-700' },
+  archived: { text: 'Closed', cls: 'bg-green-50 text-green-700' },
 }
 
 export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () => void; onEdit: () => void }) {
@@ -47,7 +47,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
     return () => {
       openDrafts.delete(key)
       setTimeout(() => {
-        if (!openDrafts.has(key) && drafts.get(key)) toast('备注还没发出，已存为草稿；再打开这个任务可以接着发')
+        if (!openDrafts.has(key) && drafts.get(key)) toast('Note not sent yet — saved as a draft. Open this task again to send it')
       })
     }
   }, [key])
@@ -65,29 +65,29 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
     if (!v) return
     addNote(t.id, v)
     setText('')
-    toast(`备注已添加，所有人都能看到`)
+    toast('Note added — everyone can see it')
   }
 
   /* 一行元数据：只放有值的 */
   const meta: ReactNode[] = [
-    <span key="dc">{dc?.name} 机房</span>,
-    assignee && <span key="as">给 {assignee.name}</span>,
+    <span key="dc">{dc?.name} DC</span>,
+    assignee && <span key="as">Assigned to {assignee.name}</span>,
     t.due && due && (
       <span key="due" className={due.cls}>
-        截止 {fmtIn(t.due, tz)} {tzAbbr(tz)}
-        {due.cls && `（${due.text}）`}
+        Due {fmtIn(t.due, tz)} {tzAbbr(tz)}
+        {due.cls && ` (${due.text})`}
       </span>
     ),
-    <span key="by">{name(t.creatorId)} {fmtRelative(t.createdAt, n)}发布</span>,
+    <span key="by">Posted by {name(t.creatorId)} {fmtRelative(t.createdAt, n)}</span>,
   ].filter(Boolean)
 
   /* 详细字段：无边框描述列表，默认值不显示 */
   const facts: [string, ReactNode][] = [
-    ['类型', t.subType === 'Other' ? t.type : `${t.type} · ${t.subType}`],
-    ...(t.target ? [['对象', t.target] as [string, ReactNode]] : []),
-    ...(t.quantity > 1 ? [['数量', t.quantity] as [string, ReactNode]] : []),
-    ...(state === 'today' ? [['加入今天', name(t.pickedBy)] as [string, ReactNode]] : []),
-    ...(t.doneAt ? [['划掉', `${name(t.doneBy)} · ${fmtCT(t.doneAt)}`] as [string, ReactNode]] : []),
+    ['Type', t.subType === 'Other' ? t.type : `${t.type} · ${t.subType}`],
+    ...(t.target ? [['Object', t.target] as [string, ReactNode]] : []),
+    ...(t.quantity > 1 ? [['Quantity', t.quantity] as [string, ReactNode]] : []),
+    ...(state === 'today' ? [['Picked by', name(t.pickedBy)] as [string, ReactNode]] : []),
+    ...(t.doneAt ? [['Crossed off', `${name(t.doneBy)} · ${fmtCT(t.doneAt)}`] as [string, ReactNode]] : []),
   ]
 
   /* 底部：按状态只给一个主按钮，另一个是文字按钮 */
@@ -96,21 +96,21 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
   if (mine && state === 'open') {
     primary = (
       <button onClick={() => pick(t)} className={btn.primary}>
-        <Plus className="size-4" /> 今天做
+        <Plus className="size-4" /> Add to Today
       </button>
     )
-    secondary = <button onClick={() => done(t)} className={btn.text}>直接划掉</button>
+    secondary = <button onClick={() => done(t)} className={btn.text}>Cross off now</button>
   } else if (mine && state === 'today') {
     primary = (
       <button onClick={() => done(t)} className={btn.primary}>
-        <Check className="size-4" /> 划掉：完成
+        <Check className="size-4" /> Cross off: done
       </button>
     )
-    secondary = <button onClick={() => pick(t)} className={btn.outline}>移回待处理</button>
+    secondary = <button onClick={() => pick(t)} className={btn.outline}>Back to Pending</button>
   } else if (mine && state === 'doneToday') {
     primary = (
       <button onClick={() => done(t)} className={btn.outline}>
-        <Undo2 className="size-4" /> 撤销划掉
+        <Undo2 className="size-4" /> Undo cross-off
       </button>
     )
   }
@@ -122,7 +122,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
         <span className="flex items-center gap-2 text-base">
           <span className={`rounded px-2 py-0.5 text-[13px] font-semibold ${STATE_LABEL[state].cls}`}>{STATE_LABEL[state].text}</span>
           <span className="text-[15px] font-normal tabular-nums text-fg-2">#{t.id}</span>
-          {carriedOver(t, n) && <span className="text-[13px] text-amber-700">昨天没做完</span>}
+          {carriedOver(t, n) && <span className="text-[13px] text-amber-700">Carried over</span>}
         </span>
       }
       footer={
@@ -130,7 +130,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
           <>
             {canEdit(me, t) && (
               <button onClick={onEdit} className={btn.text}>
-                <Pencil className="size-4" /> 修改
+                <Pencil className="size-4" /> Edit
               </button>
             )}
             <div className="ml-auto flex items-center gap-1">
@@ -148,11 +148,11 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
             {t.title}
           </h2>
           <p className="mt-1.5 flex flex-wrap gap-x-1.5 text-[13px] text-neutral-600 [&>*+*]:before:mr-1.5 [&>*+*]:before:text-neutral-300 [&>*+*]:before:content-['·']">{meta}</p>
-          {!mine && state !== 'archived' && <p className="mt-2 text-[13px] text-neutral-500">由 {dc?.name} 机房同事加入今天和划掉；你可以写备注。</p>}
+          {!mine && state !== 'archived' && <p className="mt-2 text-[13px] text-neutral-500">{dc?.name} DC staff pick and cross off this task; you can add notes.</p>}
           <RcShare
             id={t.id}
             title={t.title}
-            facts={[STATE_LABEL[state].text, `${dc?.name} 机房`, assignee && `给 ${assignee.name}`, due && !t.doneAt && due.text].filter(Boolean).join(' · ')}
+            facts={[STATE_LABEL[state].text, `${dc?.name} DC`, assignee && `Assigned to ${assignee.name}`, due && !t.doneAt && due.text].filter(Boolean).join(' · ')}
             me={me}
           />
         </div>
@@ -170,7 +170,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
 
         <section>
           <h3 className="text-sm font-bold text-neutral-900">
-            备注 <span className="font-semibold text-neutral-500">{t.notes.length}</span>
+            Notes <span className="font-semibold text-neutral-500">{t.notes.length}</span>
           </h3>
           {t.notes.length > 0 && (
             <ol className="mt-3 space-y-3">
@@ -203,14 +203,14 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
                   send()
                 }
               }}
-              placeholder={wide() ? '写备注：进度、遇到的问题…（Enter 发送）' : '写备注：进度、遇到的问题…'}
+              placeholder={wide() ? 'Add a note: progress, problems… (Enter to send)' : 'Add a note: progress, problems…'}
               className="block min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] outline-none placeholder:text-fg-3"
             />
-            <button onClick={send} disabled={!text.trim()} aria-label="发送备注" title="发送" className="mb-0.5 flex size-11 shrink-0 items-center justify-center rounded text-brand-600 hover:bg-brand-50 disabled:text-fg-3 disabled:hover:bg-transparent">
+            <button onClick={send} disabled={!text.trim()} aria-label="Send note" title="Send" className="mb-0.5 flex size-11 shrink-0 items-center justify-center rounded text-brand-600 hover:bg-brand-50 disabled:text-fg-3 disabled:hover:bg-transparent">
               <Send className="size-5" />
             </button>
           </div>
-          {restored && text.trim() && <p className="mt-1.5 text-[13px] text-amber-700">上次没发出的草稿，点发送才会发出</p>}
+          {restored && text.trim() && <p className="mt-1.5 text-[13px] text-amber-700">Unsent draft from last time — tap send to post it</p>}
           {/* 快捷短语换行排列，全部看得见；点一下填进输入框，再点发送 */}
           <div className="mt-2 flex flex-wrap gap-1.5">
             {QUICK.map((q) => (
@@ -240,31 +240,31 @@ function RcShare({ id, title, facts, me }: { id: number; title: string; facts: s
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(ref)
-      toast(`已复制 #${id} 的引用，粘贴到 Rocket.Chat 即可；同事点链接会直接打开这个任务`)
+      toast(`Copied a link to #${id}. Paste it in Rocket.Chat; clicking it opens this task`)
     } catch {
       setShow(true)
-      toast('没能自动复制，请在下面手动选中复制')
+      toast("Couldn't copy automatically — select the text below and copy it")
     }
   }
   return (
     <div className="mt-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <button onClick={copy} className={`${btn.outline} min-h-11`}>
-          <Copy className="size-4" /> 复制引用，去 Rocket.Chat 问
+          <Copy className="size-4" /> Copy link for Rocket.Chat
         </button>
         <button onClick={() => setShow(!show)} aria-expanded={show} className="min-h-11 px-1 text-[13px] text-brand-600 hover:underline">
-          {show ? '收起示意' : '在 Rocket.Chat 里是什么样？'}
+          {show ? 'Hide preview' : 'How does it look in Rocket.Chat?'}
         </button>
       </div>
       {show && (
         <div className="mt-2 rounded-xl bg-neutral-50 p-3 ring-1 ring-line">
-          <p className="text-[12px] text-fg-2">Rocket.Chat 里的样子（示意，还没有接入）</p>
+          <p className="text-[12px] text-fg-2">How it looks in Rocket.Chat (preview — not connected yet)</p>
           <div className="mt-2 flex gap-2.5">
             <Avatar user={me} />
             <div className="min-w-0 flex-1 text-[14px]">
               <b className="font-semibold text-fg">{me.name}</b>
               <p className="mt-0.5 text-fg">
-                <span className="text-brand-600 underline">#{id} {title}</span> 这个今天能安排吗？
+                <span className="text-brand-600 underline">#{id} {title}</span> can this be done today?
               </p>
               <div className="mt-1.5 border-l-[3px] border-brand-500 bg-white py-1.5 pr-2 pl-2.5 text-[13px]">
                 <div className="font-semibold text-fg">#{id} {title}</div>
@@ -273,7 +273,7 @@ function RcShare({ id, title, facts, me }: { id: number; title: string; facts: s
             </div>
           </div>
           <p className="mt-2.5 text-[12px] leading-5 text-fg-2">
-            现在：复制的是下面这一行，粘贴后就是一个能点的链接。正式接入后，机器人会像上面那样自动附上任务状态。
+            Today: the button copies the line below, which becomes a clickable link when pasted. Once connected, a bot adds the task status card shown above.
           </p>
           <code className="mt-1 block break-all rounded bg-white px-2 py-1 text-[12px] text-fg select-all ring-1 ring-line">{ref}</code>
         </div>
