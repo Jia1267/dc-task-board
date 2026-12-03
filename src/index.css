@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* 视觉语言跟公司员工面板一致：Material 风格、深色顶栏、紫色主色、浅蓝导航选中 */
+/* 视觉语言跟公司 Hub 一致：蓝紫渐变顶栏、大圆角白色面板、胶囊筛选、浅边框卡片 */
 @theme {
   --font-sans: "Source Sans 3", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   --color-ink: #212121;
@@ -11,19 +11,25 @@
   --color-fg-3: #9e9e9e;
   --color-line: #e0e0e0;
   --color-line-soft: #eeeeee;
-  --color-brand-50: #f0edff;
-  --color-brand-100: #e1dbff;
-  --color-brand-500: #5a3ee0;
-  --color-brand-600: #4a2fd1;
-  --color-brand-700: #3b22b0;
-  --color-link-50: #e3f2fd;
-  --color-link-600: #1976d2;
-  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.12), 0 1px 1px rgb(0 0 0 / 0.06);
+  --color-brand-50: #eef0fe;
+  --color-brand-100: #dfe2fd;
+  --color-brand-500: #6c74f0;
+  --color-brand-600: #5a60e6;
+  --color-brand-700: #464ac4;
+  --color-link-50: #eef0fe;
+  --color-link-600: #5a60e6;
+  /* 卡片：很淡的描边 + 一点点阴影，不是浮起来的 Material 卡片 */
+  --shadow-card: 0 0 0 1px #eceef3, 0 1px 2px rgb(16 24 40 / 0.04);
   --shadow-raised: 0 4px 14px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
 }
 
 html { -webkit-tap-highlight-color: transparent; }
 body { @apply bg-canvas text-fg antialiased; }
+
+/* 顶栏和页面底色：蓝 → 紫，白色面板浮在上面 */
+.hub-bg { background: linear-gradient(90deg, #6a80f4 0%, #8a6cf1 100%) fixed; }
+/* 欢迎横幅：比底色更饱和一点，在白色面板里跳出来 */
+.hub-banner { background: linear-gradient(90deg, #5b6ef0 0%, #9468f0 100%); }
 
 /* 划掉：有颜色的删除线，像手动划掉 */
 .struck { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: rgb(22 163 74 / 0.75); }

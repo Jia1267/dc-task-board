@@ -6,7 +6,7 @@ export function Logo({ compact, hideTextOnPhone }: { compact?: boolean; hideText
   return (
     <span className="flex items-center gap-2.5">
       <img src="./favicon.svg" alt="" className="size-8" />
-      {!compact && <span className={`text-[15px] font-bold uppercase leading-none tracking-wide text-white ${hideTextOnPhone ? 'hidden sm:inline' : ''}`}>DC Task Board</span>}
+      {!compact && <span className={`text-lg font-bold leading-none text-white ${hideTextOnPhone ? 'hidden sm:inline' : ''}`}>Task Board</span>}
     </span>
   )
 }
@@ -28,20 +28,20 @@ export function Login() {
   ].filter((g) => g.list.length)
 
   return (
-    <div className="min-h-dvh">
-      <header className="flex h-14 items-center bg-ink px-4 shadow-md">
+    <div className="hub-bg min-h-dvh">
+      <header className="mx-auto flex h-14 max-w-6xl items-center px-4 sm:h-16 sm:px-6">
         <Logo />
       </header>
 
-      <main className="mx-auto grid max-w-5xl gap-6 p-4 py-8 sm:p-8 lg:grid-cols-[1fr_1.25fr] lg:py-14">
+      <main className="mx-auto grid max-w-6xl gap-6 rounded-t-3xl bg-white p-4 py-8 sm:mx-3 sm:rounded-3xl sm:p-8 lg:grid-cols-[1fr_1.25fr] lg:py-14 xl:mx-auto">
         <section className="lg:pt-6">
-          <span className="inline-block rounded bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">样板演示</span>
+          <span className="inline-block rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">样板演示</span>
           <h1 className="mt-3 text-3xl font-semibold leading-tight text-neutral-800">数据中心任务面板</h1>
           <p className="mt-2 text-neutral-500">原来私聊给维护人员的任务，现在都发布在这里，大家都看得见。</p>
           <ol className="mt-8 space-y-3">
             {STEPS.map((s, i) => (
-              <li key={s.title} className="flex items-center gap-4 rounded-md bg-white p-4 shadow-card">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+              <li key={s.title} className="flex items-center gap-4 rounded-xl bg-white p-4 shadow-card">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600">
                   <s.icon className="size-5" />
                 </span>
                 <div>
@@ -55,7 +55,7 @@ export function Login() {
           </ol>
         </section>
 
-        <section className="rounded-md bg-white shadow-card">
+        <section className="rounded-xl bg-white shadow-card">
           <div className="border-b border-neutral-200 px-6 py-4">
             <h2 className="text-lg font-semibold text-neutral-800">选择演示账号登录</h2>
             <p className="mt-0.5 text-sm text-neutral-500">正式版直接用公司面板账号登录。点一下即可体验不同角色。</p>
@@ -72,7 +72,7 @@ export function Login() {
                         location.hash = u.dcId ? `#/dc/${u.dcId}` : '#/'
                         login(u.id)
                       }}
-                      className="group flex items-center gap-3 rounded-md border border-neutral-200 p-3 text-left transition-colors hover:border-brand-500 hover:bg-brand-50"
+                      className="group flex items-center gap-3 rounded-xl border border-line p-3 text-left transition-colors hover:border-brand-500 hover:bg-brand-50"
                     >
                       <Avatar user={u} />
                       <span className="min-w-0 flex-1">

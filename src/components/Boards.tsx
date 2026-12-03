@@ -29,64 +29,152 @@ function useView() {
 function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <>
-      <h1 className="hidden text-xl text-fg sm:block">{children}</h1>
+      <h1 className="hidden text-xl font-semibold text-fg sm:block">{children}</h1>
       {sub && <span className="hidden text-[13px] text-fg-2 sm:inline">{sub}</span>}
     </>
   )
 }
 
-function PageHeader({ title, dcId, view, setView }: { title: string; dcId?: string; view: View; setView: (v: View) => void }) {
+/** 机房切换：跟公司 Hub 右上角的 DBM / CCS / HWY 分段按钮一样 */
+function DcSwitch({ value, onAddDc }: { value: string; onAddDc?: () => void }) {
+  const dcs = useStore((s) => s.dcs)
+  const me = useMe()
+  const items = [{ id: 'all', label: '全部机房', to: href({ page: 'overview' }) }, ...dcs.map((d) => ({ id: d.id, label: d.name, to: href({ page: 'dc', id: d.id }) }))]
+  return (
+    <nav aria-label="切换数据中心" className="no-scrollbar -mx-3 flex overflow-x-auto px-3 sm:mx-0 sm:justify-end sm:px-0">
+      <div className="flex shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-line">
+        {items.map((it, i) => (
+          <a
+            key={it.id}
+            href={it.to}
+            aria-current={value === it.id ? 'page' : undefined}
+            className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap px-4 text-[15px] transition-colors sm:px-6 ${i ? 'border-l border-line' : ''} ${
+              value === it.id ? 'bg-brand-600 font-semibold text-white' : 'text-fg hover:bg-brand-50'
+            }`}
+          >
+            {it.label}
+            {it.id === me.dcId && <span className={`text-xs ${value === it.id ? 'text-white/80' : 'text-fg-2'}`}>我的</span>}
+          </a>
+        ))}
+        {onAddDc && (
+          <button onClick={onAddDc} aria-label="添加数据中心" title="添加数据中心" className="flex min-h-11 items-center border-l border-line px-3.5 text-fg-2 hover:bg-brand-50 hover:text-brand-600">
+            <Plus className="size-4" />
+          </button>
+        )}
+      </div>
+    </nav>
+  )
+}
+
+const dateFmt = new Intl.DateTimeFormat('zh-CN', { timeZone: 'America/Chicago', month: 'long', day: 'numeric', weekday: 'short' })
+
+/** 欢迎横幅：跟公司 Hub 的 "Hello, Jia" 一样，右边三个数字说清这个范围里的现状 */
+function Welcome({ dcId }: { dcId?: string }) {
+  const me = useMe()
+  const tasks = useStore((s) => s.tasks)
+  const n = useNow()
+  const scoped = tasks.filter((t) => !dcId || t.dcId === dcId)
+  const today = scoped.filter((t) => taskState(t, n) === 'today').length
+  const open = scoped.filter((t) => taskState(t, n) === 'open').length
+  const overdue = scoped.filter((t) => isOverdue(t, n)).length
+  const myToday = tasks.filter((t) => t.dcId === me.dcId && taskState(t, n) === 'today').length
+  const mineLeft = tasks.filter((t) => t.creatorId === me.id && t.doneAt === null).length
+  const line = me.dcId
+    ? myToday
+      ? `今天还有 ${myToday} 条要做完`
+      : '今天还没加入任务，从待处理里挑'
+    : mineLeft
+      ? `你发的任务还有 ${mineLeft} 条没做完`
+      : '有任务要机房做，点「发布任务」'
+  const stats = [
+    { label: '今天还剩', v: today },
+    { label: '待处理', v: open },
+    { label: '已逾期', v: overdue, alert: overdue > 0 },
+  ]
+  return (
+    <section className="hub-banner flex items-center gap-3 rounded-2xl px-4 py-3 text-white sm:gap-6 sm:px-7 sm:py-6">
+      <div className="min-w-0 flex-1">
+        <p className="hidden text-[13px] text-white/85 sm:block">
+          {dateFmt.format(n)} · 美中 {fmtCT(n).slice(6)} <span className="mx-1.5 text-white/50">|</span> {me.dept}
+        </p>
+        <h2 className="truncate text-lg font-semibold sm:mt-1 sm:text-[28px] sm:leading-tight">Hello, {me.name.split(' ')[0]}</h2>
+        <p className="text-[13px] leading-snug text-white/90 sm:mt-1 sm:text-[15px]">{line}</p>
+      </div>
+      <dl className="flex shrink-0 text-center sm:divide-x sm:divide-white/30">
+        {stats.map((st) => (
+          <div key={st.label} className="flex flex-col-reverse px-2 sm:px-8">
+            <dt className="text-[11px] text-white/85 sm:mt-1 sm:text-sm">{st.label}</dt>
+            <dd className="text-xl font-semibold leading-tight sm:text-[32px]">
+              {st.alert ? <span className="rounded-md bg-red-500 px-1.5 sm:px-2">{st.v}</span> : st.v}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+/** 列表上方一行：标题 + 胶囊筛选（全部 / 已逾期）+ 搜索。跟公司 Hub 的 To-do List 一样 */
+function Toolbar({ title, dcId, view, setView }: { title: string; dcId?: string; view: View; setView: (v: View) => void }) {
   const tasks = useStore((s) => s.tasks)
   const n = useNow()
   const [searching, setSearching] = useState(false)
   const overdue = tasks.filter((t) => (!dcId || t.dcId === dcId) && isOverdue(t, n)).length
-
+  const pill = (on: boolean, danger = false) =>
+    `min-h-9 shrink-0 rounded-full px-4 text-sm transition-colors ${
+      on ? (danger ? 'bg-red-600 font-semibold text-white' : 'bg-brand-600 font-semibold text-white') : danger ? 'bg-white text-red-600 ring-1 ring-red-200 hover:bg-red-50' : 'bg-white text-fg ring-1 ring-line hover:bg-brand-50'
+    }`
   return (
-    <div className="space-y-2">
-      <div className="hidden min-h-11 flex-wrap items-center gap-x-3 gap-y-1 sm:flex">
-        <PageTitle sub={`美中 ${fmtCT(n).slice(6)} · 03:00 自动归档`}>{title}</PageTitle>
-        <div className="ml-auto flex items-center">
-          {searching ? (
-            <label className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2 size-4 text-fg-2" />
-              <input
-                autoFocus
-                value={view.q}
-                onChange={(e) => setView({ ...view, q: e.target.value })}
-                placeholder="搜索标题、服务器、编号"
-                className="w-56 rounded border border-line bg-white py-1.5 pl-8 pr-8 text-sm outline-none placeholder:text-fg-3 focus:border-brand-600 focus:ring-1 focus:ring-brand-600"
-              />
-              <button
-                onClick={() => {
-                  setView({ ...view, q: '' })
-                  setSearching(false)
-                }}
-                aria-label="关闭搜索"
-                className="absolute right-1.5 top-1.5 rounded p-0.5 text-fg-2 hover:text-fg"
-              >
-                <X className="size-4" />
-              </button>
-            </label>
-          ) : (
-            <button onClick={() => setSearching(true)} aria-label="搜索任务" title="搜索" className="-my-1 rounded p-2 text-fg-2 hover:bg-black/5">
-              <Search className="size-5" />
-            </button>
-          )}
-        </div>
-      </div>
+    <div className="flex min-h-11 flex-wrap items-center gap-2">
+      <h2 className="mr-1 text-lg font-semibold text-fg sm:text-xl">{title}</h2>
+      <button onClick={() => setView({ ...view, overdueOnly: false })} aria-pressed={!view.overdueOnly} className={pill(!view.overdueOnly)}>
+        全部
+      </button>
       {overdue > 0 && (
-        <button
-          onClick={() => setView({ ...view, overdueOnly: !view.overdueOnly })}
-          aria-pressed={view.overdueOnly}
-          className={`flex min-h-11 w-full items-center rounded px-3 text-left text-sm ${view.overdueOnly ? 'bg-red-600 text-white' : 'bg-red-50 text-red-700 hover:bg-red-100'}`}
-        >
-          <span className="font-semibold">{view.overdueOnly ? `正在只看逾期的 ${overdue} 条` : `${overdue} 条任务已逾期`}</span>
-          <span className="ml-auto inline-flex items-center gap-1 font-semibold">
-            {view.overdueOnly ? '显示全部' : '只看逾期'} <ArrowRight className="size-4" />
-          </span>
+        <button onClick={() => setView({ ...view, overdueOnly: true })} aria-pressed={view.overdueOnly} className={pill(view.overdueOnly, true)}>
+          已逾期 {overdue}
         </button>
       )}
+      <div className="ml-auto flex items-center">
+        {searching ? (
+          <label className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-fg-2" />
+            <input
+              autoFocus
+              value={view.q}
+              onChange={(e) => setView({ ...view, q: e.target.value })}
+              placeholder="搜索标题、服务器、编号"
+              className="h-9 w-48 rounded-full border border-line bg-white pl-8 pr-8 text-sm outline-none placeholder:text-fg-3 focus:border-brand-600 focus:ring-1 focus:ring-brand-600 sm:w-60"
+            />
+            <button
+              onClick={() => {
+                setView({ ...view, q: '' })
+                setSearching(false)
+              }}
+              aria-label="关闭搜索"
+              className="absolute right-2 top-2 rounded p-0.5 text-fg-2 hover:text-fg"
+            >
+              <X className="size-4" />
+            </button>
+          </label>
+        ) : (
+          <button onClick={() => setSearching(true)} aria-label="搜索任务" title="搜索" className="flex size-10 items-center justify-center rounded-full text-fg-2 hover:bg-brand-50 hover:text-brand-600">
+            <Search className="size-5" />
+          </button>
+        )}
+      </div>
     </div>
+  )
+}
+
+/** 看板页顶部：机房切换 + 欢迎横幅 + 筛选行 */
+function BoardTop({ dcId, onAddDc, title, view, setView }: { dcId?: string; onAddDc?: () => void; title: string; view: View; setView: (v: View) => void }) {
+  return (
+    <>
+      <DcSwitch value={dcId ?? 'all'} onAddDc={onAddDc} />
+      <Welcome dcId={dcId} />
+      <Toolbar title={title} dcId={dcId} view={view} setView={setView} />
+    </>
   )
 }
 
@@ -118,7 +206,7 @@ function TodayBox({ dcId, today, done, onOpen, className = '' }: { dcId: string;
   const [showDone, setShowDone] = useState(() => matchMedia('(min-width: 1024px)').matches)
   const flash = useMotion((s) => done.some((t) => s.arrived.includes(t.id)))
   return (
-    <section className={`min-w-0 overflow-hidden rounded bg-brand-50 ${className}`}>
+    <section className={`min-w-0 overflow-hidden rounded-xl bg-brand-50 ${className}`}>
       <h2 className="flex h-12 items-center gap-1.5 px-4 text-base font-semibold text-brand-700">
         今天
         {(today.length > 0 || done.length > 0) && <span className="font-normal">· 还剩 {today.length}</span>}
@@ -182,7 +270,7 @@ function PendingBox({ open, onOpen, className = '' }: { open: Task[]; onOpen: (i
     </div>
   )
   return (
-    <section className={`min-w-0 overflow-hidden rounded bg-white shadow-card ${className}`}>
+    <section className={`min-w-0 overflow-hidden rounded-xl bg-white shadow-card ${className}`}>
       <h2 className="flex h-12 items-center gap-1.5 border-b border-line-soft px-4 text-base font-semibold text-fg">
         待处理 <span className="font-normal text-fg-2">{open.length}</span>
       </h2>
@@ -209,17 +297,17 @@ function PendingBox({ open, onOpen, className = '' }: { open: Task[]; onOpen: (i
 
 /* ---------- 单个数据中心：左待处理、右今天（手机上今天在前） ---------- */
 
-export function DcBoard({ dcId, onOpen }: { dcId: string; onOpen: (id: number) => void }) {
+export function DcBoard({ dcId, onOpen, onAddDc }: { dcId: string; onOpen: (id: number) => void; onAddDc?: () => void }) {
   const dc = useStore((s) => s.dcs.find((d) => d.id === dcId))
   const { view, setView, match } = useView()
   const g = useGrouped(dcId, match)
   if (!dc) return <p className="text-sm text-fg-2">找不到这个数据中心。<a className="text-link-600 underline" href="#/">回到全部机房</a></p>
   return (
-    <div className="space-y-2 sm:space-y-3">
-      <PageHeader title={`${dc.name}（${dc.code}）`} dcId={dcId} view={view} setView={setView} />
+    <div className="space-y-3 sm:space-y-4">
+      <BoardTop dcId={dcId} onAddDc={onAddDc} title={`${dc.name} 任务`} view={view} setView={setView} />
       <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] lg:items-start">
         <PendingBox open={g.open} onOpen={onOpen} className="order-2 lg:order-1" />
-        <TodayBox dcId={dcId} today={g.today} done={g.done} onOpen={onOpen} className="order-1 lg:sticky lg:top-[4.5rem] lg:order-2" />
+        <TodayBox dcId={dcId} today={g.today} done={g.done} onOpen={onOpen} className="order-1 lg:sticky lg:top-20 lg:order-2" />
       </div>
     </div>
   )
@@ -227,12 +315,12 @@ export function DcBoard({ dcId, onOpen }: { dcId: string; onOpen: (id: number) =
 
 /* ---------- 全部机房：每个数据中心一组，机房名只做分组标题 ---------- */
 
-export function Overview({ onOpen }: { onOpen: (id: number) => void }) {
+export function Overview({ onOpen, onAddDc }: { onOpen: (id: number) => void; onAddDc?: () => void }) {
   const dcs = useStore((s) => s.dcs)
   const { view, setView, match } = useView()
   return (
-    <div className="space-y-3">
-      <PageHeader title="全部机房" view={view} setView={setView} />
+    <div className="space-y-3 sm:space-y-4">
+      <BoardTop onAddDc={onAddDc} title="全部任务" view={view} setView={setView} />
       <div className={`grid grid-cols-1 items-start gap-x-6 gap-y-5 [&>*]:min-w-0 ${dcs.length >= 3 ? 'lg:grid-cols-2 2xl:grid-cols-3' : 'lg:grid-cols-2'}`}>
         {dcs.map((dc) => (
           <DcBlock key={dc.id} dc={dc} match={match} onOpen={onOpen} />
@@ -249,7 +337,7 @@ function DcBlock({ dc, match, onOpen }: { dc: DataCenter; match: (t: Task, n: nu
       <header className="flex items-center gap-2 px-1">
         <h2 className="text-base font-semibold text-fg">{dc.name}</h2>
         <span className="text-[13px] text-fg-2">{dc.code}</span>
-        <a href={href({ page: 'dc', id: dc.id })} className="ml-auto inline-flex min-h-9 items-center gap-1 rounded px-2 text-[13px] font-semibold text-link-600 hover:bg-link-50">
+        <a href={href({ page: 'dc', id: dc.id })} className="ml-auto inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-brand-600 hover:bg-brand-50">
           打开 <ArrowRight className="size-4" />
         </a>
       </header>
@@ -263,7 +351,7 @@ function DcBlock({ dc, match, onOpen }: { dc: DataCenter; match: (t: Task, n: nu
 
 function ListSection({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded bg-white shadow-card">
+    <section className="overflow-hidden rounded-xl bg-white shadow-card">
       <h2 className="flex h-12 items-center gap-1.5 border-b border-line-soft px-4 text-base font-semibold text-fg">
         {title} <span className="font-normal text-fg-2">{count}</span>
       </h2>
@@ -295,7 +383,7 @@ export function DonePage({ onOpen }: { onOpen: (id: number) => void }) {
         value={dc}
         onChange={setDc}
       />
-      {list.length === 0 && <p className="rounded bg-white p-8 text-center text-sm text-fg-2 shadow-card">还没有归档的任务</p>}
+      {list.length === 0 && <p className="rounded-xl bg-white p-8 text-center text-sm text-fg-2 shadow-card">还没有归档的任务</p>}
       {[...byDay].map(([day, items]) => (
         <ListSection key={day} title={day} count={items.length}>
           {items.map((t) => (
@@ -322,7 +410,7 @@ export function MinePage({ onOpen, onNew }: { onOpen: (id: number) => void; onNe
         <span className="text-[13px] text-fg-2">你发布的任务有没有人领、做到哪一步，都在这里，不用再私聊问</span>
       </div>
       {mine.length === 0 && (
-        <div className="rounded bg-white p-8 text-center shadow-card">
+        <div className="rounded-xl bg-white p-8 text-center shadow-card">
           <p className="text-sm text-fg-2">你还没有发布过任务</p>
           <button onClick={onNew} className="mt-3 min-h-11 px-3 text-sm font-semibold text-brand-600 hover:underline">
             发布第一条任务

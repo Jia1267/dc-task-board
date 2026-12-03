@@ -129,7 +129,7 @@ export function OSelect({ value, onChange, children }: { value: string; onChange
 
 /* ---------- 按钮：紫色主按钮 / 描边 / 文字按钮 ---------- */
 
-const base = 'inline-flex items-center justify-center gap-1.5 rounded px-4 py-2 text-sm font-semibold tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+const base = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 export const btn = {
   primary: `${base} bg-brand-600 text-white shadow-sm hover:bg-brand-700`,
   success: `${base} bg-green-600 text-white shadow-sm hover:bg-green-700`,
@@ -146,8 +146,8 @@ export function ChipTabs<T extends string>({ items, value, onChange }: { items: 
           key={it.id}
           onClick={() => onChange(it.id)}
           aria-pressed={value === it.id}
-          className={`shrink-0 whitespace-nowrap rounded px-4 py-1.5 text-sm transition-colors ${
-            value === it.id ? 'bg-brand-600 font-semibold text-white shadow-sm' : 'bg-white text-neutral-700 shadow-card ring-1 ring-neutral-200 hover:bg-neutral-50'
+          className={`min-h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-sm transition-colors ${
+            value === it.id ? 'bg-brand-600 font-semibold text-white' : 'bg-white text-fg ring-1 ring-line hover:bg-brand-50'
           }`}
         >
           {it.label}

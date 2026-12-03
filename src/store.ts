@@ -149,8 +149,8 @@ export const useStore = create<State>()(
           }),
       }
     },
-    // v2：机房带时区、每人各自的 03:00 摘要。旧版本地数据直接换成新的演示数据
-    { name: 'dc-task-board/v2' },
+    // v3：机房改为 Dallas + Kansas。旧版本地数据直接换成新的演示数据
+    { name: 'dc-task-board/v3' },
   ),
 )
 
