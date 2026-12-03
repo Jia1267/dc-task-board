@@ -131,14 +131,15 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
         </span>
       </button>
     )
-  else if (mode === 'mine') right = <MineStatus t={t} state={state} first={first} />
+  // 手机上进展放到标题下面自己一行，不跟截止 / 逾期抢宽度；电脑上留在右侧
+  else if (mode === 'mine') right = <MineStatus t={t} state={state} first={first} className="shrink-0 self-center pr-3 text-right max-sm:hidden" />
 
   const row = (
     <article
       className={`flex min-h-11 items-stretch gap-1 ${leavingOpen ? 'pointer-events-none bg-brand-50' : 'hover:bg-black/[0.03]'} ${arrived ? 'animate-[arrive_700ms_ease-out]' : ''}`}
     >
       {left}
-      <button onClick={onOpen} className={`min-w-0 flex-1 py-1.5 text-left sm:py-2 ${left ? '' : 'pl-3'} ${right ? '' : 'pr-3'}`}>
+      <button onClick={onOpen} className={`min-w-0 flex-1 py-1.5 text-left sm:py-2 ${left ? '' : 'pl-3'} ${!right ? 'pr-3' : mode === 'mine' ? 'max-sm:pr-3' : ''}`}>
         <h3 className={`line-clamp-2 text-[15px] leading-5 lg:line-clamp-1 ${isDone ? 'struck text-fg-2' : 'text-fg'}`}>
           {!isDone && isNew(t, me, opened, n) && (
             <span title="Posted today, you haven't opened it yet" className="mr-1.5 inline-block -translate-y-px rounded bg-brand-50 px-1 text-[11px] leading-4 text-brand-700 ring-1 ring-brand-100">
@@ -151,6 +152,7 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
         <div className="mt-0.5 flex min-w-0 items-center gap-x-1.5 overflow-hidden whitespace-nowrap text-[13px] leading-5 text-fg-2 [&>*+*]:before:mr-1.5 [&>*+*]:before:text-fg-3 [&>*+*]:before:content-['·']">
           {parts}
         </div>
+        {mode === 'mine' && <MineStatus t={t} state={state} first={first} className="mt-0.5 block sm:hidden" />}
       </button>
       {right}
     </article>
@@ -161,7 +163,7 @@ export function TaskCard({ task: t, onOpen, showDc, mode = 'board' }: { task: Ta
 }
 
 /** 「我发的」里每行右侧：进展只用文字 */
-function MineStatus({ t, state, first }: { t: Task; state: ReturnType<typeof taskState>; first: (id: string | null) => string }) {
+function MineStatus({ t, state, first, className }: { t: Task; state: ReturnType<typeof taskState>; first: (id: string | null) => string; className: string }) {
   // 过了 03:00 的"open"分三种：之前有人加入过但没做完 / 指派了人还没加入 / 真的没人领
   const [text, cls] =
     state === 'open'
@@ -175,5 +177,5 @@ function MineStatus({ t, state, first }: { t: Task; state: ReturnType<typeof tas
         : state === 'doneToday'
           ? [`${first(t.doneBy)} crossed it off`, 'font-semibold text-green-700']
           : ['Closed', 'text-green-700']
-  return <span className={`shrink-0 self-center pr-3 text-right text-[13px] ${cls}`}>{text}</span>
+  return <span className={`text-[13px] leading-5 ${className} ${cls}`}>{text}</span>
 }

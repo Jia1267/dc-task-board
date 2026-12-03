@@ -110,7 +110,8 @@ function SearchBox({ value, onChange, label, className = '' }: { value: string; 
  * opened, it shows one field per column. Results update as you type.
  * Put inside a flex-wrap row: the panel takes a full line below.
  */
-function FilterBar({ q, setQ, adv, setAdv, label, hide = [] }: { q: string; setQ: (v: string) => void; adv: Adv; setAdv: (a: Adv) => void; label: string; hide?: ('status' | 'dc')[] }) {
+/** board: the board only lists Pending / Today / Done today — Closed tasks live on the Closed page, so that status isn't offered */
+function FilterBar({ q, setQ, adv, setAdv, label, hide = [], board }: { q: string; setQ: (v: string) => void; adv: Adv; setAdv: (a: Adv) => void; label: string; hide?: ('status' | 'dc')[]; board?: boolean }) {
   const [open, setOpen] = useState(false)
   const users = useStore((s) => s.users)
   const dcs = useStore((s) => s.dcs)
@@ -161,7 +162,7 @@ function FilterBar({ q, setQ, adv, setAdv, label, hide = [] }: { q: string; setQ
               <OField label="Status">
                 <OSelect value={adv.status} onChange={(v) => set('status')(v as Adv['status'])}>
                   <option value="">Any</option>
-                  {(Object.keys(STATUS_TEXT) as TaskState[]).map((k) => <option key={k} value={k}>{STATUS_TEXT[k]}</option>)}
+                  {(Object.keys(STATUS_TEXT) as TaskState[]).filter((k) => !board || k !== 'archived').map((k) => <option key={k} value={k}>{STATUS_TEXT[k]}</option>)}
                 </OSelect>
               </OField>
             )}
@@ -348,7 +349,7 @@ function Toolbar({ title, scopeName, view, setView, single }: { title: string; s
           Overdue only · Clear <X className="size-3.5" />
         </button>
       )}
-      <FilterBar q={view.q} setQ={(q) => setView({ ...view, q })} adv={view.adv} setAdv={(adv) => setView({ ...view, adv })} label={`Search ${scopeName}`} hide={single ? ['dc'] : []} />
+      <FilterBar q={view.q} setQ={(q) => setView({ ...view, q })} adv={view.adv} setAdv={(adv) => setView({ ...view, adv })} label={`Search ${scopeName}`} hide={single ? ['dc'] : []} board />
     </div>
   )
 }
