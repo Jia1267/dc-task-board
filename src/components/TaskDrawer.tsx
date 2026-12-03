@@ -211,13 +211,13 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
             </button>
           </div>
           {restored && text.trim() && <p className="mt-1.5 text-[13px] text-amber-700">Unsent draft from last time — tap send to post it</p>}
-          {/* 快捷短语换行排列，全部看得见；点一下填进输入框，再点发送 */}
+          {/* 快捷短语换行排列，全部看得见；点一下填进输入框（已经打了字就接在后面，不覆盖），再点发送 */}
           <div className="mt-2 flex flex-wrap gap-1.5">
             {QUICK.map((q) => (
               <button
                 key={q}
                 onClick={() => {
-                  setText(q)
+                  setText(text.trim() ? `${text.trimEnd()} ${q}` : q)
                   inputRef.current?.focus()
                 }}
                 className="min-h-8 rounded-full bg-neutral-100 px-3 text-[13px] text-fg hover:bg-neutral-200"
