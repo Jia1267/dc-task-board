@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "local": "node local-rc/run.mjs up",
+    "local:stop": "node local-rc/run.mjs stop",
+    "local:remove": "node local-rc/run.mjs remove"
   },
   "dependencies": {
     "lucide-react": "^1.86.0",

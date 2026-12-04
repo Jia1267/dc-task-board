@@ -46,6 +46,9 @@ interface State {
   snapshot: (cycle: string) => void
 }
 
+/** 本机模式的后端地址（npm run local 时设置）；GitHub Pages 演示没有，继续用浏览器本地数据 */
+const API = import.meta.env.VITE_API as string | undefined
+
 export const now = () => Date.now() + useStore.getState().clockOffset
 
 const fresh = () => ({
@@ -150,7 +153,11 @@ export const useStore = create<State>()(
       }
     },
     // v4: English UI (subtypes renamed). Older local data is replaced by fresh demo data
-    { name: 'dc-task-board/v4' },
+    {
+      name: API ? 'dc-task-board/local' : 'dc-task-board/v4',
+      // 本机模式：任务在后端，浏览器只记个人状态
+      partialize: (s) => (API ? { currentUserId: s.currentUserId, clockOffset: s.clockOffset, lastSeen: s.lastSeen, opened: s.opened, summaries: s.summaries } : s) as State,
+    },
   ),
 )
 
@@ -160,13 +167,69 @@ export function useMe(): User {
   return users.find((u) => u.id === id)!
 }
 
-/** 当前时间，每 30 秒刷新一次；演示拨钟后立即刷新 */
 // 演示：同一台电脑开两个标签页（面板 + Rocket 演示），一边改了另一边自动跟上
-if (typeof window !== 'undefined')
+if (typeof window !== 'undefined' && !API)
   addEventListener('storage', (e) => {
     if (e.key === 'dc-task-board/v4') useStore.persist.rehydrate()
   })
 
+/**
+ * 本机模式（npm run local）：机房、账号、任务放在后端，所有人看同一份，
+ * Rocket.Chat 机器人改了什么，这里实时跟上。浏览器里只留"谁登录了"这类个人状态。
+ */
+if (typeof window !== 'undefined' && API) {
+  let applying = false
+  const put = (path: string, body: unknown) =>
+    fetch(`${API}${path}`, {
+      method: 'PUT',
+      // 谁改的：聊天卡片上会写「Tom undid the cross-off on the Task Board」
+      headers: { 'content-type': 'application/json', 'x-board-user': useStore.getState().currentUserId ?? '' },
+      body: JSON.stringify(body),
+    }).catch(() =>
+      toastLater("Couldn't save to the Task Board server — is it running? (npm run local)"),
+    )
+  const apply = (f: () => void) => {
+    applying = true
+    f()
+    applying = false
+  }
+  fetch(`${API}/api/state`)
+    .then((r) => r.json())
+    .then((remote) => {
+      const s = useStore.getState()
+      if (remote.empty) put('/api/state', { dcs: s.dcs, users: s.users, tasks: s.tasks })
+      else apply(() => useStore.setState({ dcs: remote.dcs, users: remote.users, tasks: remote.tasks }))
+    })
+    .catch(() => toastLater('Task Board server not reachable — showing local data only. Start it with npm run local'))
+
+  useStore.subscribe((s, prev) => {
+    if (applying || (s.tasks === prev.tasks && s.dcs === prev.dcs && s.users === prev.users)) return
+    const before = new Map(prev.tasks.map((t) => [t.id, t]))
+    const changed = s.tasks.filter((t) => before.get(t.id) !== t)
+    // 加机房 / 重置演示：整份上传；平时只传改了的那几条
+    if (s.dcs !== prev.dcs || s.users !== prev.users || changed.length > 5) put('/api/state', { dcs: s.dcs, users: s.users, tasks: s.tasks })
+    else for (const t of changed) put(`/api/tasks/${t.id}`, t)
+  })
+
+  const es = new EventSource(`${API}/api/events`)
+  es.onmessage = (e) => {
+    const msg = JSON.parse(e.data)
+    if (msg.type === 'task')
+      apply(() =>
+        useStore.setState((s) => ({
+          tasks: s.tasks.some((t) => t.id === msg.task.id) ? s.tasks.map((t) => (t.id === msg.task.id ? msg.task : t)) : [msg.task, ...s.tasks],
+        })),
+      )
+    if (msg.type === 'state') apply(() => useStore.setState({ dcs: msg.state.dcs, users: msg.state.users, tasks: msg.state.tasks }))
+  }
+}
+
+/** 提示组件可能还没挂上，晚一拍再弹 */
+function toastLater(text: string) {
+  setTimeout(() => import('./ui').then((m) => m.toast(text)), 500)
+}
+
+/** 当前时间，每 30 秒刷新一次；演示拨钟后立即刷新 */
 export function useNow(): number {
   const offset = useStore((s) => s.clockOffset)
   const [t, setT] = useState(() => Date.now())

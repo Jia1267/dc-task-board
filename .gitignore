@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 
 .claude/
+
+# Local Rocket.Chat demo (npm run local)
+local-rc/data
