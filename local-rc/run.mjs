@@ -60,6 +60,7 @@ function writeEnv(env) {
       '\n',
   )
 }
+const BOT_AVATAR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#6E56CF"/><path d="M19 33l9 9 17-19" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 const pw = () => `Tb-${randomBytes(6).toString('hex')}`
 
 async function rest(path, { token, body, method } = {}) {
@@ -97,7 +98,7 @@ async function up() {
   if (login.status !== 'success') throw new Error(`Admin login failed: ${JSON.stringify(login)}`)
   const token = login.data
 
-  if (env.SETUP !== '2') {
+  if (!env.SETUP) {
     log('Creating demo accounts, channels, the taskbot account and its webhook…')
     for (const [name] of PEOPLE) {
       const username = name.split(' ')[0].toLowerCase()
@@ -138,6 +139,17 @@ async function up() {
     })
     if (!hook.success) throw new Error(`Couldn't create the webhook: ${hook.error}`)
     env.SETUP = '2'
+    writeEnv(env)
+  }
+  if (env.SETUP === '2') {
+    // 和面板里的演示一样：发卡片的显示为「Task Board」，头像是紫底白勾
+    await rest('settings/UI_Use_Real_Name', { token, body: { value: true } })
+    const bot = await rest('users.info?username=taskbot', { token })
+    const form = new FormData()
+    form.append('userId', bot.user._id)
+    form.append('image', new Blob([BOT_AVATAR], { type: 'image/svg+xml' }), 'task-board.svg')
+    await fetch(`${RC}/api/v1/users.setAvatar`, { method: 'POST', headers: { 'X-Auth-Token': token.authToken, 'X-User-Id': token.userId }, body: form })
+    env.SETUP = '3'
     writeEnv(env)
   }
 

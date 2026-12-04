@@ -44,8 +44,9 @@ const env = () =>
 let state = existsSync(DATA) ? JSON.parse(readFileSync(DATA, 'utf8')) : null
 /** 聊天里发过的卡片：{ [taskId]: [{ rid, mid, tmid, buttons }] }，每个频道 / 讨论串里一个任务只留一张 */
 let cards = existsSync(CARDS) ? JSON.parse(readFileSync(CARDS, 'utf8')) : {}
-/** 每个任务最近一次变化：谁、做了什么、在哪儿改的。卡片上写出来，免得聊天记录和卡片对不上 */
-const lastChange = {}
+/** 每个任务最近一次变化：{ kind, icon, text: "Tom crossed it off in Rocket.Chat", at }。卡片上写出来，免得聊天记录和卡片对不上 */
+const CHANGES = join(here, 'data', 'changes.json')
+const lastChange = existsSync(CHANGES) ? JSON.parse(readFileSync(CHANGES, 'utf8')) : {}
 const write = (file, data) => {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify(data))
@@ -72,12 +73,36 @@ const byRc = (rcUser) => state.users.find((u) => u.name.split(' ')[0].toLowerCas
 /* ---------- 卡片：正文（可原地更新）+ 按钮（随状态变） ---------- */
 const STATUS = { open: 'Pending', today: 'Today', doneToday: 'Done today', archived: 'Closed' }
 
-function cardText(t) {
+/**
+ * 卡片做成和面板里 Rocket.Chat 演示一样的框：左边色条，第一行状态 · 编号 · Urgent，
+ * 加粗标题（点了打开面板），机房 · 负责人 · 截止，最近两条备注，按钮，一行小字说明谁能划掉。
+ * Rocket.Chat 不允许改已发消息的附件，所以任务有变化就删掉旧卡片、在底部发新的。
+ */
+const COLOR = { open: '#6E56CF', today: '#6E56CF', doneToday: '#2E7D32', archived: '#9E9E9E' }
+function cardAttachment(t) {
   const now = Date.now()
   const s = taskState(t, now)
   const done = t.doneAt !== null
   const dc = state.dcs.find((d) => d.id === t.dcId)
-  const who = done
+  // 附件自带的 author / title 栏在 Rocket.Chat 8 里是灰色小字 + 折叠箭头，所以全部写在正文里：
+  // 第一行用 `Pending` 做出演示里的状态小标签，编号是打开面板的链接；第二行加粗标题，划掉的加删除线
+  // （Rocket.Chat 的链接不能再加粗，所以链接放在编号上）
+  const head = [`\`${STATUS[s]}\``, `[#${t.id}](${BOARD_URL}/#/task/${t.id})`, t.urgency === 'P1' && !done ? '*Urgent*' : null].filter(Boolean).join('  ')
+  return {
+    color: COLOR[s],
+    text: [head, done ? `~${t.title}~` : `*${t.title}*`, cardText(t, s, done, dc, now)].join('\n'),
+    actions: cardButtons(t),
+    button_alignment: 'horizontal',
+  }
+}
+
+function cardText(t, s, done, dc, now) {
+  const c = lastChange[t.id]
+  // 最近一次变化正好说明了当前状态（划掉 → Done today、加入今天 → Today）：写进第二行，不再另起一行重复
+  const merged = c && ((c.kind === 'done' && s === 'doneToday') || (c.kind === 'today' && s === 'today'))
+  const who = merged
+    ? `${c.text} · ${at(c.at)}`
+    : done
     ? `${first(t.doneBy)} crossed it off`
     : s === 'today'
       ? `${first(t.pickedBy)} is on it today`
@@ -85,15 +110,12 @@ function cardText(t) {
         ? `Assigned to ${userName(t.assigneeId)}`
         : 'Anyone can pick it'
   const due = t.due && !done ? (t.due < now ? `*Overdue* (was due ${at(t.due)})` : `Due ${at(t.due)}`) : null
-  const title = `[#${t.id} ${t.title}](${BOARD_URL}/#/task/${t.id})`
-  const lines = [
-    `${done ? '✅' : '⬜'} ${t.urgency === 'P1' && !done ? '*Urgent* ' : ''}${done ? `~${title}~` : `*${title}*`}`,
-    [`*${STATUS[s]}*`, `${dc?.name} DC`, who, due].filter(Boolean).join(' · '),
-  ]
+  const lines = [[`${dc?.name} DC`, who, due].filter(Boolean).join(' · ')]
   if (t.notes.length > 2) lines.push(`_${t.notes.length - 2} earlier note${t.notes.length > 3 ? 's' : ''} on the board_`)
   for (const n of t.notes.slice(-2)) lines.push(`💬 *${first(n.by)}:* ${n.text}  _${at(n.at)}_`)
-  const c = lastChange[t.id]
-  if (c) lines.push(`_${c.text} · ${at(c.at)}_`)
+  // 备注本身就写了谁、什么时间，不再重复
+  if (c && !merged && c.kind !== 'note') lines.push(`_${c.icon} ${c.text} · ${at(c.at)}_`)
+  if (s !== 'archived') lines.push(`_Only ${dc?.name} DC staff can ${done ? 'undo this' : 'tick this off'}._`)
   return lines.join('\n')
 }
 
@@ -102,12 +124,14 @@ function cardButtons(t) {
   const s = taskState(t, Date.now())
   const say = (text, msg) => ({ type: 'button', text, msg, msg_in_chat_window: true, msg_processing_type: 'sendMessage' })
   const b = []
-  // 待处理最常见的下一步是"加到今天"，放第一个
-  if (s === 'open') b.push(say('➕ Today', `➕ today #${t.id}`), say('✅ Mark done', `✅ done #${t.id}`))
-  if (s === 'today') b.push(say('✅ Mark done', `✅ done #${t.id}`))
-  if (s === 'doneToday') b.push(say('↩ Undo', `↩ undo #${t.id}`))
   // 写备注：把「note #12090 」放进输入框，接着打字发送
-  if (s !== 'archived') b.push({ type: 'button', text: '💬 Note', msg: `note #${t.id} `, msg_in_chat_window: true, msg_processing_type: 'respondWithMessage' })
+  const note = { type: 'button', text: '💬 Note', msg: `note #${t.id} `, msg_in_chat_window: true, msg_processing_type: 'respondWithMessage' }
+  // 按钮发出的是请求（"mark done #12090"），不带 ✅：没权限的人点了，聊天记录和手机通知里也不会像已经做完。
+  // 排列：点完一个按钮、卡片换按钮后，同一位置落的是 Note（只往输入框填字，误点无害），
+  // 不会是 Mark done / Undo，连点两下不会撤销又划掉
+  if (s === 'open') b.push(say('➕ Today', `add to today #${t.id}`), say('✅ Mark done', `mark done #${t.id}`), note)
+  if (s === 'today') b.push(note, say('✅ Mark done', `mark done #${t.id}`))
+  if (s === 'doneToday') b.push(say('↩ Undo', `undo cross-off #${t.id}`), note)
   // 按钮最多 3 个：Rocket.Chat 把按钮排在约 340px 宽的一行里，4 个会被截成「Tod…」「N…」。
   // 打开面板靠标题链接，不再单独放按钮；归档的任务没有别的按钮，才放一个
   if (!b.length) b.push({ type: 'button', text: 'Open in Task Board', url: `${BOARD_URL}/#/task/${t.id}` })
@@ -144,30 +168,23 @@ async function postCard(t, rid, tmid) {
     if (!del?.success) await rc('chat.update', { roomId: old.rid, msgId: old.mid, text: `_#${t.id} — this card is out of date, see the newest one below_` })
   }
   cards[t.id] = (cards[t.id] ?? []).filter((c) => !here(c))
-  const r = await rc('chat.postMessage', { roomId: rid, text: cardText(t), ...(tmid ? { tmid } : {}), attachments: [{ actions: cardButtons(t), button_alignment: 'horizontal' }] })
+  const card = cardAttachment(t)
+  const r = await rc('chat.postMessage', { roomId: rid, text: '', ...(tmid ? { tmid } : {}), attachments: [card] })
   if (!r?.success) return console.warn('Could not post card:', r?.error)
-  ;(cards[t.id] ??= []).push({ rid, mid: r.message._id, tmid, buttons: JSON.stringify(cardButtons(t)) })
+  ;(cards[t.id] ??= []).push({ rid, mid: r.message._id, tmid, sig: JSON.stringify(card) })
   write(CARDS, cards)
 }
 
-/**
- * 把聊天里这条任务的卡片换成最新状态：
- * 按钮没变就原地改正文；按钮变了（例如划掉后该显示「Undo」）就删掉旧卡片、在频道底部发一张新的
- */
+/** 把聊天里这条任务的卡片换成最新状态：附件改不了，删掉旧卡片、在原频道底部发一张新的 */
 const queue = new Map()
 function refresh(id) {
   const run = (queue.get(id) ?? Promise.resolve()).then(async () => {
     const t = state?.tasks.find((x) => x.id === id)
     const list = cards[id]
     if (!t || !list?.length) return
-    const buttons = JSON.stringify(cardButtons(t))
-    for (const c of [...list]) {
-      if (c.buttons === buttons) {
-        await rc('chat.update', { roomId: c.rid, msgId: c.mid, text: cardText(t) })
-      } else {
-        await postCard(t, c.rid, c.tmid)
-      }
-    }
+    // 内容没变（例如重启后、或面板上点开没改）就不重发，免得刷屏
+    const sig = JSON.stringify(cardAttachment(t))
+    for (const c of [...list]) if (c.sig !== sig) await postCard(t, c.rid, c.tmid)
     write(CARDS, cards)
   })
   queue.set(id, run.catch((e) => console.warn(`Couldn't update chat cards for #${id}: ${e.message}`)))
@@ -206,20 +223,24 @@ async function onMessage(m) {
   const reply = (s) => rc('chat.postMessage', { roomId: m.channel_id, text: `@${m.user_name} ${s}`, ...(m.tmid ? { tmid: m.tmid } : {}) })
 
   // 只认整句以指令开头的（前面可以有按钮带的表情），避免把"please note #12090 …"当成指令
-  const cmd = text.match(/^(?:[^\w\s]+\s*)?(done|undo|today|note)\s+#?(\d+)\s*([\s\S]*)$/i)
+  // 按钮发的是「mark done #id」「add to today #id」「undo cross-off #id」；手打「done #id」「today #id」也认
+  const cmd = text.match(/^(?:[^\w\s]+\s*)?(mark done|done|undo cross-off|undo|add to today|today|note)\s+#?(\d+)\s*([\s\S]*)$/i)
   if (cmd) {
+    const action = { 'mark done': 'done', 'undo cross-off': 'undo', 'add to today': 'today' }[cmd[1].toLowerCase()] ?? cmd[1].toLowerCase()
     const t = state.tasks.find((x) => x.id === Number(cmd[2]))
     if (!t) return reply(`task #${cmd[2]} isn't on the board.`)
     const u = byRc(m.user_name)
     if (!u) return reply(`your Rocket.Chat account isn't linked to a Task Board account.`)
-    const err = act(t, u, cmd[1].toLowerCase(), cmd[3].trim())
+    const err = act(t, u, action, cmd[3].trim())
     if (err) {
-      // 没执行：原消息打 ❌，免得只看到「✅ done #12083」的人以为已经做完
+      // 没执行：原消息打 ❌，回复里写清是哪个任务、什么没做成
       await rc('chat.react', { messageId: m.message_id, emoji: ':x:', shouldReact: true })
-      return reply(`not done — ${err}`)
+      const NOT = { done: 'not crossed off', undo: 'not restored', today: 'not added to Today', note: 'note not added' }
+      return reply(`#${t.id} ${NOT[action]} — ${err}`)
     }
-    const VERB = { done: '✅ {u} crossed it off', undo: '↩ {u} undid the cross-off', today: '➕ {u} added it to Today', note: '💬 {u} added a note' }
-    lastChange[t.id] = { text: `${VERB[cmd[1].toLowerCase()].replace('{u}', u.name.split(' ')[0])} in Rocket.Chat`, at: Date.now() }
+    const VERB = { done: ['✅', 'crossed it off'], undo: ['↩', 'undid the cross-off'], today: ['➕', 'added it to Today'], note: ['💬', 'added a note'] }
+    const [icon, verb] = VERB[action]
+    lastChange[t.id] = { kind: action, icon, text: `${u.name.split(' ')[0]} ${verb} in Rocket.Chat`, at: Date.now() }
     changed(t)
     await rc('chat.react', { messageId: m.message_id, emoji: ':white_check_mark:', shouldReact: true })
     return
@@ -237,12 +258,13 @@ async function onMessage(m) {
 /** 面板上的改动，用一句话说清是谁做了什么（写在聊天卡片最后一行） */
 function describe(before, after, userId) {
   const who = (id) => first(id ?? userId)
-  if (!before) return `🆕 ${who(after.creatorId)} posted it`
-  if (!before.doneAt && after.doneAt) return `✅ ${who(after.doneBy)} crossed it off`
-  if (before.doneAt && !after.doneAt) return `↩ ${who(null)} undid the cross-off`
-  if (after.notes.length > before.notes.length) return `💬 ${who(after.notes.at(-1).by)} added a note`
-  if (before.pickedCycle !== after.pickedCycle) return after.pickedCycle ? `➕ ${who(after.pickedBy)} added it to Today` : `${who(null)} moved it back to Pending`
-  return `✏️ ${who(null)} edited it`
+  if (!before) return ['posted', '🆕', `${who(after.creatorId)} posted it`]
+  if (!before.doneAt && after.doneAt) return ['done', '✅', `${who(after.doneBy)} crossed it off`]
+  if (before.doneAt && !after.doneAt) return ['undo', '↩', `${who(null)} undid the cross-off`]
+  if (after.notes.length > before.notes.length) return ['note', '💬', `${who(after.notes.at(-1).by)} added a note`]
+  if (before.pickedCycle !== after.pickedCycle)
+    return after.pickedCycle ? ['today', '➕', `${who(after.pickedBy)} added it to Today`] : ['pending', '↩', `${who(null)} moved it back to Pending`]
+  return ['edited', '✏️', `${who(null)} edited it`]
 }
 
 /* ---------- 实时推送给面板 ---------- */
@@ -252,6 +274,7 @@ const broadcast = (msg) => {
 }
 function changed(t) {
   write(DATA, state)
+  write(CHANGES, lastChange)
   broadcast({ type: 'task', task: t })
   refresh(t.id)
 }
@@ -308,8 +331,8 @@ createServer(async (req, res) => {
     if (m && req.method === 'PUT') {
       const t = await read(req)
       const i = state.tasks.findIndex((x) => x.id === t.id)
-      const what = describe(i >= 0 ? state.tasks[i] : null, t, req.headers['x-board-user'])
-      if (what) lastChange[t.id] = { text: `${what} on the Task Board`, at: Date.now() }
+      const [kind, icon, text] = describe(i >= 0 ? state.tasks[i] : null, t, req.headers['x-board-user'])
+      lastChange[t.id] = { kind, icon, text: `${text} on the Task Board`, at: Date.now() }
       if (i >= 0) state.tasks[i] = t
       else state.tasks.unshift(t)
       changed(t)

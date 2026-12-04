@@ -29,7 +29,7 @@ export function useTaskActions() {
       const wasDone = t.doneAt !== null
       if (!wasDone && taskState(t, now()) === 'today' && !moving(t.id, { from: 'today' })) return
       toggleDone(t.id)
-      toast(wasDone ? `Restored${short(t.title)}` : `Crossed off${short(t.title)}· moves to Closed after 03:00`, () => toggleDone(t.id))
+      toast(wasDone ? `Restored${short(t.title)}` : `Crossed off${short(t.title)}· moves to Closed after 3:00 AM`, () => toggleDone(t.id))
     },
   }
 }

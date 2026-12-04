@@ -56,8 +56,8 @@ describe('taskState', () => {
 describe('机房当地时间', () => {
   it('同一时刻在 CT / PT 显示不同，并能从输入框值还原', () => {
     const ts = at('2026-12-02T16:00:00Z') // CT 10:00，PT 08:00
-    expect(fmtIn(ts, 'America/Chicago')).toBe('12/02 10:00')
-    expect(fmtIn(ts, 'America/Los_Angeles')).toBe('12/02 08:00')
+    expect(fmtIn(ts, 'America/Chicago')).toBe('12/02 10:00 AM')
+    expect(fmtIn(ts, 'America/Los_Angeles')).toBe('12/02 8:00 AM')
     expect(fromZoneInput('2026-12-02T08:00', 'America/Los_Angeles')).toBe(ts)
     expect(toZoneInput(ts, 'America/Los_Angeles')).toBe('2026-12-02T08:00')
   })

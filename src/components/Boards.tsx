@@ -605,7 +605,7 @@ export function DonePage({ onOpen }: { onOpen: (id: number) => void }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:min-h-11">
         <PageTitle>Closed</PageTitle>
-        <span className="text-[13px] text-fg-2 max-sm:hidden">Tasks crossed off each day move here at 03:00 CT</span>
+        <span className="text-[13px] text-fg-2 max-sm:hidden">Tasks crossed off each day move here at 3:00 AM CT</span>
         <FilterBar q={q} setQ={setQ} adv={adv} setAdv={setAdv} label="Search closed tasks" hide={['status', 'dc']} />
       </div>
       <ChipTabs

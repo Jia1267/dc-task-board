@@ -14,7 +14,7 @@ export function Logo({ compact, hideTextOnPhone }: { compact?: boolean; hideText
 const STEPS = [
   { icon: Send, title: 'Post', text: 'anyone with an account posts a task to a data center' },
   { icon: Plus, title: 'Today', text: "DC staff add what they'll finish today" },
-  { icon: CheckCircle2, title: 'Cross off', text: 'check it when done; it moves to Closed after 03:00 CT' },
+  { icon: CheckCircle2, title: 'Cross off', text: 'check it when done; it moves to Closed after 3:00 AM CT' },
 ]
 
 export function Login() {

@@ -48,18 +48,9 @@ export function cycleStart(ts: number): number {
   return hi
 }
 
-const timeFmt = new Intl.DateTimeFormat('zh-CN', {
-  timeZone: TIME_ZONE,
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-})
-
-/** 显示为美中时间，例如 "12/02 14:05" */
+/** 显示为美中时间，例如 "12/02 2:05 PM"（美国习惯的 12 小时制，和 Rocket.Chat 卡片一致） */
 export function fmtCT(ts: number): string {
-  return timeFmt.format(new Date(ts))
+  return fmtIn(ts, TIME_ZONE)
 }
 
 export function fmtRelative(ts: number, now: number): string {
@@ -74,14 +65,14 @@ export function fmtRelative(ts: number, now: number): string {
 /* ---------- 机房当地时间：截止时间按任务所在机房的时区显示，并写明时区 ---------- */
 
 const fmtCache = new Map<string, Intl.DateTimeFormat>()
-/** 某个时区的 "MM/DD HH:mm" */
+/** 某个时区的 "MM/DD h:mm AM" */
 export function fmtIn(ts: number, tz: string): string {
   let f = fmtCache.get(tz)
   if (!f) {
-    f = new Intl.DateTimeFormat('zh-CN', { timeZone: tz, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+    f = new Intl.DateTimeFormat('en-US', { timeZone: tz, month: '2-digit', day: '2-digit', hour: 'numeric', minute: '2-digit', hour12: true })
     fmtCache.set(tz, f)
   }
-  return f.format(new Date(ts))
+  return f.format(new Date(ts)).replace(',', '')
 }
 
 export const US_ZONES: Record<string, string> = {

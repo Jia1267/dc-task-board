@@ -62,7 +62,7 @@ function RolloverBanner() {
   return (
     <div role="status" className="mb-3 flex items-center gap-3 rounded-xl bg-brand-50 px-3 py-1.5 text-[13px] text-fg ring-1 ring-brand-100 sm:mb-4 sm:items-start sm:px-4 sm:py-3 sm:text-sm">
       <div className="flex-1">
-        <b className="font-semibold">New day (03:00 CT): </b>
+        <b className="font-semibold">New day (3:00 AM CT): </b>
         {lines.join('; ')}. 
         {me.dcId && <span className="max-sm:hidden">Unfinished tasks are under “Carried over from yesterday” in Pending — add them to Today again.</span>}
       </div>
@@ -275,7 +275,7 @@ function DemoBadge() {
               }}
               className={btn.primary}
             >
-              <FastForward className="size-4" /> Fast-forward to next 03:00
+              <FastForward className="size-4" /> Fast-forward to next 3:00 AM
             </button>
             <button
               onClick={() => {
