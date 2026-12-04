@@ -47,7 +47,7 @@ interface State {
 }
 
 /** 本机模式的后端地址（npm run local 时设置）；GitHub Pages 演示没有，继续用浏览器本地数据 */
-const API = import.meta.env.VITE_API as string | undefined
+export const API = import.meta.env.VITE_API as string | undefined
 
 export const now = () => Date.now() + useStore.getState().clockOffset
 

@@ -1,9 +1,10 @@
 import { ArrowRight, ChevronDown, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { TIME_ZONE, fmtCT, fromZoneInput } from '../domain/cycle'
+import { TIME_ZONE, cycleOf, fmtCT, fromZoneInput } from '../domain/cycle'
+import { planText, reportText } from '../domain/dailyPost'
 import { TASK_TYPES, byPriority, canWork, carriedOver, isOverdue, taskState } from '../domain/task'
 import type { DataCenter, Task, TaskState } from '../domain/types'
-import { useMe, useNow, useStore } from '../store'
+import { API, useMe, useNow, useStore } from '../store'
 import { href, toast, useMotion } from '../ui'
 import { ChipTabs, OField, OSelect, btn, oInput } from './bits'
 import { TaskCard } from './TaskCard'
@@ -414,6 +415,7 @@ function TodayBox({ dcId, today, done, onOpen, filter, onClear, className = '' }
         {today.length === 0 && done.length === 0 && !filter && (
           <span className="truncate text-[13px] font-normal text-fg-2">· {works ? 'Tap “+ Today” on a pending task' : 'Nobody has picked a task yet'}</span>
         )}
+        {(today.length > 0 || done.length > 0) && <DailyPost dcId={dcId} />}
       </h2>
       {today.length > 0 && (
         <div className="divide-y divide-brand-100 border-t border-brand-100">
@@ -444,6 +446,65 @@ function TodayBox({ dcId, today, done, onOpen, filter, onClear, className = '' }
         </div>
       )}
     </section>
+  )
+}
+
+/**
+ * 「今日安排」和「完成汇报」：按群里原来的格式生成文字。
+ * 本机模式（npm run local）由机器人直接发到机房频道；GitHub Pages 演示没有后端，就复制到剪贴板。
+ * 用的是没过滤的今天任务，搜索框里的过滤不影响发出去的内容。
+ */
+function DailyPost({ dcId }: { dcId: string }) {
+  const tasks = useStore((s) => s.tasks)
+  const dc = useStore((s) => s.dcs.find((d) => d.id === dcId))!
+  const n = useNow()
+  const [busy, setBusy] = useState<'' | 'plan' | 'report'>('')
+  const channel = `#${dc.name.toLowerCase().replace(/\s+/g, '-')}-dc`
+  const send = async (kind: 'plan' | 'report') => {
+    const label = kind === 'plan' ? "today's plan" : "today's report"
+    if (!API) {
+      const list = tasks.filter((t) => t.dcId === dcId && ['today', 'doneToday'].includes(taskState(t, n)))
+      const text = (kind === 'plan' ? planText : reportText)(dc, cycleOf(n), list)
+      try {
+        await navigator.clipboard.writeText(text)
+        toast(`Copied ${label} (${list.length} tasks) — paste it into the ${dc.name} group`)
+      } catch {
+        toast(`Couldn't copy — your browser blocked the clipboard`)
+      }
+      return
+    }
+    setBusy(kind)
+    try {
+      const r = await fetch(`${API}/api/post`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dcId, kind }) }).then((x) => x.json())
+      toast(r.ok ? `Posted ${label} to ${r.channel}: ${kind === 'plan' ? `${r.count} tasks` : `${r.done} of ${r.count} done`}` : `Not posted — ${r.error}`)
+    } catch {
+      toast("Not posted — the Task Board server isn't running (npm run local)")
+    } finally {
+      setBusy('')
+    }
+  }
+  const b = 'rounded-md px-2 py-1 text-[13px] font-semibold text-brand-700 hover:bg-brand-100 disabled:opacity-50'
+  return (
+    <span className="ml-auto flex shrink-0 items-center gap-0.5">
+      {/* 写清去哪儿：本机模式发到频道，演示站复制到剪贴板 */}
+      <span className="mr-0.5 text-[13px] font-normal text-fg-2">
+        {API ? (
+          <>
+            Post<span className="max-sm:hidden"> to {channel}</span>:
+          </>
+        ) : (
+          <>
+            Copy<span className="max-sm:hidden"> for the group</span>:
+          </>
+        )}
+      </span>
+      <button className={b} disabled={!!busy} onClick={() => send('plan')} title={API ? `Post today's ${dc.name} plan to ${channel} in Rocket.Chat` : `Copy today's ${dc.name} plan to paste into the group`}>
+        {busy === 'plan' ? 'Posting…' : 'Plan'}
+      </button>
+      <button className={b} disabled={!!busy} onClick={() => send('report')} title={API ? `Post what was done today to ${channel} in Rocket.Chat` : `Copy what was done today to paste into the group`}>
+        {busy === 'report' ? 'Posting…' : 'Report'}
+      </button>
+    </span>
   )
 }
 

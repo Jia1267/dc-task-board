@@ -7,8 +7,11 @@
 //   PUT  /api/tasks/:id   保存一条任务（新建或修改）
 //   GET  /api/events      实时推送（SSE）
 //
+//   POST /api/post        把某个机房今天的安排 / 完成汇报发到它的频道（面板上的按钮）
+//
 // Rocket.Chat 用（Outgoing Webhook，免费版就有，不需要装 App）：
 //   POST /rc/webhook      频道里每条新消息都会送到这里
+//   在 #kansas-dc 里发「plan」→ 机器人发今天的安排；发「report」→ 发今天的完成汇报
 //
 // 机器人怎么工作：
 //   - 有人在频道里提到 #12090 或贴了任务链接 → 机器人账号 taskbot 回一张任务卡片
@@ -21,6 +24,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+// 和面板共用：发到群里的文字格式（Node 自带 TypeScript 类型擦除，直接 import .ts）
+import { planText, reportText } from '../src/domain/dailyPost.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const DATA = join(here, 'data', 'board.json')
@@ -217,10 +222,58 @@ function act(t, u, action, text) {
   return null
 }
 
+/* ---------- 今日安排 / 完成汇报，发到机房频道 ---------- */
+/** 机房频道名：Kansas → kansas-dc */
+const dcChannel = (dc) => `${dc.name.toLowerCase().replace(/\s+/g, '-')}-dc`
+/** 某个机房今天的任务：加进今天的 + 今天划掉的 */
+const dayTasks = (dcId, now) => state.tasks.filter((t) => t.dcId === dcId && ['today', 'doneToday'].includes(taskState(t, now)))
+
+/** 按段落（任务之间的空行）切成不超过 max 字的几段；单段太长再硬切 */
+function chunks(text, max) {
+  const out = []
+  let cur = ''
+  for (let p of text.split('\n\n')) {
+    while (p.length > max) {
+      if (cur) out.push(cur), (cur = '')
+      out.push(p.slice(0, max))
+      p = p.slice(max)
+    }
+    if (cur && cur.length + 2 + p.length > max) out.push(cur), (cur = '')
+    cur = cur ? `${cur}\n\n${p}` : p
+  }
+  if (cur) out.push(cur)
+  return out
+}
+
+async function postDaily(dcId, kind) {
+  const now = Date.now()
+  const dc = state.dcs.find((d) => d.id === dcId)
+  if (!dc) return { error: 'Unknown data center' }
+  const tasks = dayTasks(dcId, now)
+  if (!tasks.length) return { error: `Nothing in ${dc.name} Today yet — add tasks to Today first.` }
+  const text = (kind === 'report' ? reportText : planText)(dc, cycleOf(now), tasks)
+  // Rocket.Chat 默认一条消息最多 5000 字：在任务之间断开，分几条连着发
+  for (const part of chunks(text, 4500)) {
+    const r = await rc('chat.postMessage', { channel: `#${dcChannel(dc)}`, text: part })
+    if (!r?.success) return { error: `Rocket.Chat refused the message: ${r?.error ?? 'not reachable'}` }
+  }
+  return { ok: true, channel: `#${dcChannel(dc)}`, count: tasks.length, done: tasks.filter((t) => t.doneAt !== null).length }
+}
+
 async function onMessage(m) {
   if (!state || !m.text || m.user_name === BOT || m.bot) return
   const text = String(m.text).trim()
   const reply = (s) => rc('chat.postMessage', { roomId: m.channel_id, text: `@${m.user_name} ${s}`, ...(m.tmid ? { tmid: m.tmid } : {}) })
+
+  // 在机房频道发「plan」或「report」：发今天的安排 / 完成汇报
+  const daily = text.match(/^(plan|report)$/i)
+  if (daily) {
+    const dc = state.dcs.find((d) => dcChannel(d) === m.channel_name)
+    if (!dc) return reply(`send "${daily[1].toLowerCase()}" in a data-center channel, e.g. #${dcChannel(state.dcs[0])}.`)
+    const r = await postDaily(dc.id, daily[1].toLowerCase())
+    if (r.error) return reply(r.error)
+    return
+  }
 
   // 只认整句以指令开头的（前面可以有按钮带的表情），避免把"please note #12090 …"当成指令
   // 按钮发的是「mark done #id」「add to today #id」「undo cross-off #id」；手打「done #id」「today #id」也认
@@ -328,6 +381,11 @@ createServer(async (req, res) => {
       return send(res, 200, { ok: true })
     }
     if (!state) return send(res, 503, { error: 'No board data yet. Open the board once so it can upload its starting data.' })
+    if (url.pathname === '/api/post' && req.method === 'POST') {
+      const { dcId, kind } = await read(req)
+      const r = await postDaily(dcId, kind === 'report' ? 'report' : 'plan')
+      return send(res, r.error ? 400 : 200, r)
+    }
     if (m && req.method === 'PUT') {
       const t = await read(req)
       const i = state.tasks.findIndex((x) => x.id === t.id)
