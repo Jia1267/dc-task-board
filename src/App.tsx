@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { DcBoard, DonePage, MinePage, Overview } from './components/Boards'
 import { Avatar, Dialog, OField, OSelect, btn, oInput } from './components/bits'
 import { Login, Logo } from './components/Login'
+import { RocketDemo } from './components/RocketDemo'
 import { TaskDrawer } from './components/TaskDrawer'
 import { TaskForm } from './components/TaskForm'
 import { US_ZONES, cycleOf, cycleStart, fmtCT, nextRollover } from './domain/cycle'
@@ -11,9 +12,17 @@ import { href, toast, useRoute, useToast, type Route } from './ui'
 
 export default function App() {
   const loggedIn = useStore((s) => s.currentUserId !== null && s.users.some((u) => u.id === s.currentUserId))
+  // #/rc/12084：Rocket.Chat 手机端演示，整屏显示，不带面板的顶栏
+  const [hash, setHash] = useState(location.hash)
+  useEffect(() => {
+    const on = () => setHash(location.hash)
+    addEventListener('hashchange', on)
+    return () => removeEventListener('hashchange', on)
+  }, [])
+  const rc = hash.match(/^#\/rc\/(\d+)/)
   return (
     <>
-      {loggedIn ? <Shell /> : <Login />}
+      {!loggedIn ? <Login /> : rc ? <RocketDemo key={rc[1]} taskId={Number(rc[1])} /> : <Shell />}
       <ToastView />
     </>
   )

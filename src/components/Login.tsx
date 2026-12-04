@@ -64,8 +64,8 @@ export function Login() {
                     <button
                       key={u.id}
                       onClick={() => {
-                        // keep a task link (#/task/123) so it opens after sign-in
-                        if (!location.hash.startsWith('#/task/')) location.hash = u.dcId ? `#/dc/${u.dcId}` : '#/'
+                        // keep a task link (#/task/123) or Rocket demo link (#/rc/123) so it opens after sign-in
+                        if (!/^#\/(task|rc)\//.test(location.hash)) location.hash = u.dcId ? `#/dc/${u.dcId}` : '#/'
                         login(u.id)
                       }}
                       className="group flex items-center gap-3 rounded-xl border border-line p-3 text-left transition-colors hover:border-brand-500 hover:bg-brand-50"

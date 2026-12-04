@@ -6,7 +6,6 @@ import { useMe, useNow, useStore } from '../store'
 import { toast } from '../ui'
 import { Avatar, Dialog, btn } from './bits'
 import { UrgencyText, dueLabel, useTaskActions } from './TaskCard'
-import type { User } from '../domain/types'
 
 const QUICK = ['Half done, continuing tomorrow', 'Waiting for parts', 'Need customer to confirm a time', 'Customer contacted']
 /** 没发出的备注按"人 + 任务"留着，关掉详情再打开还在（刷新页面后不保留） */
@@ -149,12 +148,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
           </h2>
           <p className="mt-1.5 flex flex-wrap gap-x-1.5 text-[13px] text-neutral-600 [&>*+*]:before:mr-1.5 [&>*+*]:before:text-neutral-300 [&>*+*]:before:content-['·']">{meta}</p>
           {!mine && state !== 'archived' && <p className="mt-2 text-[13px] text-neutral-500">{dc?.name} DC staff pick and cross off this task; you can add notes.</p>}
-          <RcShare
-            id={t.id}
-            title={t.title}
-            facts={[STATE_LABEL[state].text, `${dc?.name} DC`, assignee && `Assigned to ${assignee.name}`, due && !t.doneAt && due.text].filter(Boolean).join(' · ')}
-            me={me}
-          />
+          <RcShare id={t.id} title={t.title} />
         </div>
 
         {t.description && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-neutral-800">{t.description}</p>}
@@ -233,7 +227,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
 }
 
 /** 在 Rocket.Chat 里引用这个任务：复制一行带链接的文字，同事点链接直接打开这个任务 */
-function RcShare({ id, title, facts, me }: { id: number; title: string; facts: string; me: User }) {
+function RcShare({ id, title }: { id: number; title: string }) {
   const [show, setShow] = useState(false)
   const url = `${location.origin}${location.pathname}#/task/${id}`
   const ref = `[#${id} ${title}](${url})`
@@ -252,32 +246,12 @@ function RcShare({ id, title, facts, me }: { id: number; title: string; facts: s
         <button onClick={copy} className={`${btn.outline} min-h-11`}>
           <Copy className="size-4" /> Copy link for Rocket.Chat
         </button>
-        <button onClick={() => setShow(!show)} aria-expanded={show} className="min-h-11 px-1 text-[13px] text-brand-600 hover:underline">
-          {show ? 'Hide preview' : 'How does it look in Rocket.Chat?'}
-        </button>
+        {/* 演示：Rocket.Chat 手机端里的可操作任务卡片（同一份数据，打勾 / 备注两边同步） */}
+        <a href={`#/rc/${id}`} className="min-h-11 content-center px-1 text-[13px] text-brand-600 hover:underline">
+          Try it in Rocket.Chat (demo) →
+        </a>
       </div>
-      {show && (
-        <div className="mt-2 rounded-xl bg-neutral-50 p-3 ring-1 ring-line">
-          <p className="text-[12px] text-fg-2">How it looks in Rocket.Chat (preview — not connected yet)</p>
-          <div className="mt-2 flex gap-2.5">
-            <Avatar user={me} />
-            <div className="min-w-0 flex-1 text-[14px]">
-              <b className="font-semibold text-fg">{me.name}</b>
-              <p className="mt-0.5 text-fg">
-                <span className="text-brand-600 underline">#{id} {title}</span> can this be done today?
-              </p>
-              <div className="mt-1.5 border-l-[3px] border-brand-500 bg-white py-1.5 pr-2 pl-2.5 text-[13px]">
-                <div className="font-semibold text-fg">#{id} {title}</div>
-                <div className="text-fg-2">{facts}</div>
-              </div>
-            </div>
-          </div>
-          <p className="mt-2.5 text-[12px] leading-5 text-fg-2">
-            Today: the button copies the line below, which becomes a clickable link when pasted. Once connected, a bot adds the task status card shown above.
-          </p>
-          <code className="mt-1 block break-all rounded bg-white px-2 py-1 text-[12px] text-fg select-all ring-1 ring-line">{ref}</code>
-        </div>
-      )}
+      {show && <code className="mt-2 block break-all rounded bg-white px-2 py-1 text-[12px] text-fg select-all ring-1 ring-line">{ref}</code>}
     </div>
   )
 }

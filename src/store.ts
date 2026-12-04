@@ -161,6 +161,12 @@ export function useMe(): User {
 }
 
 /** 当前时间，每 30 秒刷新一次；演示拨钟后立即刷新 */
+// 演示：同一台电脑开两个标签页（面板 + Rocket 演示），一边改了另一边自动跟上
+if (typeof window !== 'undefined')
+  addEventListener('storage', (e) => {
+    if (e.key === 'dc-task-board/v4') useStore.persist.rehydrate()
+  })
+
 export function useNow(): number {
   const offset = useStore((s) => s.clockOffset)
   const [t, setT] = useState(() => Date.now())
