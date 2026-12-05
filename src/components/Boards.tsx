@@ -464,7 +464,7 @@ function DailyPost({ dcId }: { dcId: string }) {
     const label = kind === 'plan' ? "today's plan" : "today's report"
     if (!API) {
       const list = tasks.filter((t) => t.dcId === dcId && ['today', 'doneToday'].includes(taskState(t, n)))
-      const text = (kind === 'plan' ? planText : reportText)(dc, cycleOf(n), list)
+      const text = (kind === 'plan' ? planText : reportText)(dc, cycleOf(n), list, n)
       try {
         await navigator.clipboard.writeText(text)
         toast(`Copied ${label} (${list.length} tasks) — paste it into the ${dc.name} group`)
@@ -476,7 +476,15 @@ function DailyPost({ dcId }: { dcId: string }) {
     setBusy(kind)
     try {
       const r = await fetch(`${API}/api/post`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dcId, kind }) }).then((x) => x.json())
-      toast(r.ok ? `Posted ${label} to ${r.channel}: ${kind === 'plan' ? `${r.count} tasks` : `${r.done} of ${r.count} done`}` : `Not posted — ${r.error}`)
+      if (!r.ok) toast(`Not posted — ${r.error}`)
+      else
+        // 发错了（点错机房、还没写完结果）可以撤回：机器人删掉刚发的那几条
+        toast(`Posted ${label} to ${r.channel}: ${kind === 'plan' ? `${r.count} tasks` : `${r.done} of ${r.count} done`}`, async () => {
+          const u = await fetch(`${API}/api/post/undo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ channel: r.channel }) })
+            .then((x) => x.json())
+            .catch(() => ({ error: "the Task Board server isn't running" }))
+          toast(u.ok ? `Removed ${label} from ${r.channel}` : `Couldn't remove it — ${u.error}`)
+        })
     } catch {
       toast("Not posted — the Task Board server isn't running (npm run local)")
     } finally {
@@ -487,7 +495,7 @@ function DailyPost({ dcId }: { dcId: string }) {
   return (
     <span className="ml-auto flex shrink-0 items-center gap-0.5">
       {/* 写清去哪儿：本机模式发到频道，演示站复制到剪贴板 */}
-      <span className="mr-0.5 text-[13px] font-normal text-fg-2">
+      <span className="mr-0.5 text-[13px] font-normal text-brand-700">
         {API ? (
           <>
             Post<span className="max-sm:hidden"> to {channel}</span>:

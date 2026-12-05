@@ -8,10 +8,11 @@
 //   GET  /api/events      实时推送（SSE）
 //
 //   POST /api/post        把某个机房今天的安排 / 完成汇报发到它的频道（面板上的按钮）
+//   POST /api/post/undo   撤回刚发的那份（10 分钟内）
 //
 // Rocket.Chat 用（Outgoing Webhook，免费版就有，不需要装 App）：
 //   POST /rc/webhook      频道里每条新消息都会送到这里
-//   在 #kansas-dc 里发「plan」→ 机器人发今天的安排；发「report」→ 发今天的完成汇报
+//   在 #kansas-dc 里发「plan」→ 机器人发今天的安排；发「report」→ 发今天的完成汇报；「undo」→ 撤回刚发的
 //
 // 机器人怎么工作：
 //   - 有人在频道里提到 #12090 或贴了任务链接 → 机器人账号 taskbot 回一张任务卡片
@@ -25,7 +26,7 @@ import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 // 和面板共用：发到群里的文字格式（Node 自带 TypeScript 类型擦除，直接 import .ts）
-import { planText, reportText } from '../src/domain/dailyPost.ts'
+import { dailyParts } from '../src/domain/dailyPost.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const DATA = join(here, 'data', 'board.json')
@@ -95,11 +96,21 @@ function cardAttachment(t) {
   const head = [`\`${STATUS[s]}\``, `[#${t.id}](${BOARD_URL}/#/task/${t.id})`, t.urgency === 'P1' && !done ? '*Urgent*' : null].filter(Boolean).join('  ')
   return {
     color: COLOR[s],
-    text: [head, done ? `~${t.title}~` : `*${t.title}*`, cardText(t, s, done, dc, now)].join('\n'),
+    text: [head, done ? `~${md(t.title)}~` : `*${md(t.title)}*`, cardText(t, s, done, dc, now)].join('\n'),
     actions: cardButtons(t),
     button_alignment: 'horizontal',
   }
 }
+
+/**
+ * 用户写的文字原样显示：「4*2TB + 2*960GB」里的 * 不能被 Rocket.Chat 当成加粗吞掉，
+ * 「1. 2. 3.」也不要变成列表（复制出去序号会丢）。反斜杠转义 Rocket.Chat 认。
+ */
+const md = (s) =>
+  String(s)
+    .replace(/([\\*_~`|])/g, '\\$1')
+    .replace(/^(\s*\d+)\.(?=\s)/gm, '$1\\.')
+    .replace(/^(\s*)([>#-])/gm, '$1\\$2')
 
 function cardText(t, s, done, dc, now) {
   const c = lastChange[t.id]
@@ -117,7 +128,7 @@ function cardText(t, s, done, dc, now) {
   const due = t.due && !done ? (t.due < now ? `*Overdue* (was due ${at(t.due)})` : `Due ${at(t.due)}`) : null
   const lines = [[`${dc?.name} DC`, who, due].filter(Boolean).join(' · ')]
   if (t.notes.length > 2) lines.push(`_${t.notes.length - 2} earlier note${t.notes.length > 3 ? 's' : ''} on the board_`)
-  for (const n of t.notes.slice(-2)) lines.push(`💬 *${first(n.by)}:* ${n.text}  _${at(n.at)}_`)
+  for (const n of t.notes.slice(-2)) lines.push(`💬 *${first(n.by)}:* ${md(n.text)}  _${at(n.at)}_`)
   // 备注本身就写了谁、什么时间，不再重复
   if (c && !merged && c.kind !== 'note') lines.push(`_${c.icon} ${c.text} · ${at(c.at)}_`)
   if (s !== 'archived') lines.push(`_Only ${dc?.name} DC staff can ${done ? 'undo this' : 'tick this off'}._`)
@@ -228,11 +239,14 @@ const dcChannel = (dc) => `${dc.name.toLowerCase().replace(/\s+/g, '-')}-dc`
 /** 某个机房今天的任务：加进今天的 + 今天划掉的 */
 const dayTasks = (dcId, now) => state.tasks.filter((t) => t.dcId === dcId && ['today', 'doneToday'].includes(taskState(t, now)))
 
-/** 按段落（任务之间的空行）切成不超过 max 字的几段；单段太长再硬切 */
-function chunks(text, max) {
+/**
+ * 按任务分条：Rocket.Chat 默认一条消息最多 5000 字，凑满 max 就另起一条，一个任务不会被切成两半；
+ * 后面几条开头写「(continued, 2/3)」。单个任务本身超长才硬切。
+ */
+function chunks(parts, max) {
   const out = []
   let cur = ''
-  for (let p of text.split('\n\n')) {
+  for (let p of parts) {
     while (p.length > max) {
       if (cur) out.push(cur), (cur = '')
       out.push(p.slice(0, max))
@@ -242,8 +256,12 @@ function chunks(text, max) {
     cur = cur ? `${cur}\n\n${p}` : p
   }
   if (cur) out.push(cur)
-  return out
+  return out.map((c, i) => (i ? `_(continued, ${i + 1}/${out.length})_\n\n${c}` : c))
 }
+
+/** 每个频道最近一次发的安排 / 汇报（消息 id），10 分钟内可以撤回 */
+const lastDaily = {}
+const UNDO_MS = 10 * 60_000
 
 async function postDaily(dcId, kind) {
   const now = Date.now()
@@ -251,13 +269,27 @@ async function postDaily(dcId, kind) {
   if (!dc) return { error: 'Unknown data center' }
   const tasks = dayTasks(dcId, now)
   if (!tasks.length) return { error: `Nothing in ${dc.name} Today yet — add tasks to Today first.` }
-  const text = (kind === 'report' ? reportText : planText)(dc, cycleOf(now), tasks)
-  // Rocket.Chat 默认一条消息最多 5000 字：在任务之间断开，分几条连着发
-  for (const part of chunks(text, 4500)) {
-    const r = await rc('chat.postMessage', { channel: `#${dcChannel(dc)}`, text: part })
+  const channel = `#${dcChannel(dc)}`
+  const mids = []
+  let rid
+  // 任务文字原样显示（* _ 1. 不被当成格式），见 md()
+  for (const part of chunks(dailyParts(kind, dc, cycleOf(now), tasks, now).map(md), 4500)) {
+    const r = await rc('chat.postMessage', { channel, text: part })
     if (!r?.success) return { error: `Rocket.Chat refused the message: ${r?.error ?? 'not reachable'}` }
+    mids.push(r.message._id)
+    rid = r.message.rid
   }
-  return { ok: true, channel: `#${dcChannel(dc)}`, count: tasks.length, done: tasks.filter((t) => t.doneAt !== null).length }
+  lastDaily[channel] = { rid, mids, kind, at: now }
+  return { ok: true, channel, count: tasks.length, done: tasks.filter((t) => t.doneAt !== null).length }
+}
+
+/** 撤回这个频道最近一次发的安排 / 汇报 */
+async function undoDaily(channel) {
+  const d = lastDaily[channel]
+  if (!d || Date.now() - d.at > UNDO_MS) return { error: `Nothing to take back in ${channel} — only a plan or report posted in the last 10 minutes can be removed.` }
+  for (const mid of d.mids) await rc('chat.delete', { roomId: d.rid, msgId: mid })
+  delete lastDaily[channel]
+  return { ok: true, channel, kind: d.kind }
 }
 
 async function onMessage(m) {
@@ -265,13 +297,18 @@ async function onMessage(m) {
   const text = String(m.text).trim()
   const reply = (s) => rc('chat.postMessage', { roomId: m.channel_id, text: `@${m.user_name} ${s}`, ...(m.tmid ? { tmid: m.tmid } : {}) })
 
-  // 在机房频道发「plan」或「report」：发今天的安排 / 完成汇报
-  const daily = text.match(/^(plan|report)$/i)
+  // 在机房频道发「plan」或「report」：发今天的安排 / 完成汇报；发「undo」：撤回 10 分钟内刚发的那份
+  const daily = text.match(/^(plan|report|undo)$/i)
   if (daily) {
+    const word = daily[1].toLowerCase()
     const dc = state.dcs.find((d) => dcChannel(d) === m.channel_name)
-    if (!dc) return reply(`send "${daily[1].toLowerCase()}" in a data-center channel, e.g. #${dcChannel(state.dcs[0])}.`)
-    const r = await postDaily(dc.id, daily[1].toLowerCase())
+    if (!dc) return word === 'undo' ? undefined : reply(`send "${word}" in a data-center channel, e.g. #${dcChannel(state.dcs[0])}.`)
+    const r = word === 'undo' ? await undoDaily(`#${dcChannel(dc)}`) : await postDaily(dc.id, word)
     if (r.error) return reply(r.error)
+    if (word === 'undo') {
+      await rc('chat.react', { messageId: m.message_id, emoji: ':white_check_mark:', shouldReact: true })
+      return reply(`removed today's ${r.kind}.`)
+    }
     return
   }
 
@@ -384,6 +421,11 @@ createServer(async (req, res) => {
     if (url.pathname === '/api/post' && req.method === 'POST') {
       const { dcId, kind } = await read(req)
       const r = await postDaily(dcId, kind === 'report' ? 'report' : 'plan')
+      return send(res, r.error ? 400 : 200, r)
+    }
+    if (url.pathname === '/api/post/undo' && req.method === 'POST') {
+      const { channel } = await read(req)
+      const r = await undoDaily(channel)
       return send(res, r.error ? 400 : 200, r)
     }
     if (m && req.method === 'PUT') {
