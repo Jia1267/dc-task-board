@@ -14,6 +14,7 @@ export function useTaskActions() {
   const togglePick = useStore((s) => s.togglePick)
   const restorePick = useStore((s) => s.restorePick)
   const toggleDone = useStore((s) => s.toggleDone)
+  const addNote = useStore((s) => s.addNote)
   const name = (id: string | null) => users.find((u) => u.id === id)?.name ?? '—'
 
   return {
@@ -29,7 +30,13 @@ export function useTaskActions() {
       const wasDone = t.doneAt !== null
       if (!wasDone && taskState(t, now()) === 'today' && !moving(t.id, { from: 'today' })) return
       toggleDone(t.id)
-      toast(wasDone ? `Restored${short(t.title)}` : `Crossed off${short(t.title)}· moves to Closed after 3:00 AM`, () => toggleDone(t.id))
+      if (wasDone) toast(`Restored${short(t.title)}`, () => toggleDone(t.id))
+      // 划掉只要一下；结果可写可不写，写了就进今天的汇报（不写汇报里是"未写结果"）
+      else
+        toast(`Crossed off${short(t.title)}`, () => toggleDone(t.id), (text) => {
+          addNote(t.id, text)
+          toast(`Result saved — it goes in today's report`)
+        })
     },
   }
 }

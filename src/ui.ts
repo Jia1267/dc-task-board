@@ -31,17 +31,19 @@ interface Toast {
   id: number
   text: string
   undo?: () => void
+  /** 划掉后顺手写一句结果（进今天的汇报） */
+  result?: (text: string) => void
 }
 
-export const useToast = create<{ toast: Toast | null; dialogOpen: boolean; show: (text: string, undo?: () => void) => void; clear: () => void }>(
+export const useToast = create<{ toast: Toast | null; dialogOpen: boolean; show: (text: string, undo?: () => void, result?: (text: string) => void) => void; clear: () => void }>(
   (set) => ({
     toast: null,
     dialogOpen: false,
-    show: (text, undo) => set({ toast: { id: Date.now(), text, undo } }),
+    show: (text, undo, result) => set({ toast: { id: Date.now(), text, undo, result } }),
     clear: () => set({ toast: null }),
   }),
 )
-export const toast = (text: string, undo?: () => void) => useToast.getState().show(text, undo)
+export const toast = (text: string, undo?: () => void, result?: (text: string) => void) => useToast.getState().show(text, undo, result)
 
 /** 提示里用任务标题，不用编号；太长截断 */
 export const short = (title: string) => (title.length > 24 ? ` “${title.slice(0, 24)}…” ` : ` “${title}” `)

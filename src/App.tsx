@@ -346,16 +346,28 @@ function ToastView() {
   const t = useToast((s) => s.toast)
   const clear = useToast((s) => s.clear)
   const dialogOpen = useToast((s) => s.dialogOpen)
+  const [result, setResult] = useState('')
+  /** 正在写结果时不自动消失 */
+  const [writing, setWriting] = useState(false)
   useEffect(() => {
-    if (!t) return
-    const timer = setTimeout(clear, t.undo ? 5000 : t.text.length > 70 ? 7000 : 3500)
+    setResult('')
+    setWriting(false)
+  }, [t?.id])
+  useEffect(() => {
+    if (!t || writing) return
+    const timer = setTimeout(clear, t.result ? 8000 : t.undo ? 5000 : t.text.length > 70 ? 7000 : 3500)
     return () => clearTimeout(timer)
-  }, [t, clear])
+  }, [t, clear, writing])
   if (!t) return null
+  const save = () => {
+    const v = result.trim()
+    if (v) t.result!(v)
+    else clear()
+  }
   return (
     // 弹窗打开时放到顶部，不挡住备注输入框和底部按钮
     <div className={`fixed inset-x-0 z-50 flex justify-center px-4 ${dialogOpen ? 'top-3' : 'bottom-20 lg:bottom-6'}`}>
-      <div key={t.id} role="status" className="flex max-w-lg items-center gap-3 rounded-md bg-ink px-4 py-3 text-sm text-white shadow-raised">
+      <div key={t.id} role="status" className="flex max-w-lg flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-ink px-4 py-3 text-sm text-white shadow-raised">
         <span className="flex-1">{t.text}</span>
         {t.undo && (
           <button
@@ -371,6 +383,27 @@ function ToastView() {
         <button onClick={clear} aria-label="Dismiss" className="-my-2 -mr-2 flex size-11 shrink-0 items-center justify-center text-white/50 hover:text-white">
           <X className="size-4" />
         </button>
+        {t.result && (
+          <form
+            className="flex w-full items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              save()
+            }}
+          >
+            <input
+              value={result}
+              onChange={(e) => setResult(e.target.value)}
+              onFocus={() => setWriting(true)}
+              onBlur={() => setWriting(!!result.trim())}
+              placeholder="Result for today's report (optional)"
+              className="min-h-10 min-w-0 flex-1 rounded bg-white/10 px-3 text-white outline-none placeholder:text-white/50 focus:ring-1 focus:ring-white/60"
+            />
+            <button type="submit" disabled={!result.trim()} className="min-h-10 shrink-0 rounded-lg bg-white px-3 font-semibold text-ink disabled:opacity-40">
+              Save
+            </button>
+          </form>
+        )}
       </div>
     </div>
   )
