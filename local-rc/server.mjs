@@ -256,7 +256,7 @@ function chunks(parts, max) {
     cur = cur ? `${cur}\n\n${p}` : p
   }
   if (cur) out.push(cur)
-  return out.map((c, i) => (i ? `_(continued, ${i + 1}/${out.length})_\n\n${c}` : c))
+  return out.map((c, i) => (i ? `_（续 continued, ${i + 1}/${out.length}）_\n\n${c}` : c))
 }
 
 /** 每个频道最近一次发的安排 / 汇报（消息 id），10 分钟内可以撤回 */

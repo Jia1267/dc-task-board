@@ -24,8 +24,9 @@ const byOrder = (a: Task, b: Task) => a.urgency.localeCompare(b.urgency) || a.cr
 function block(t: Task, i: number, dc: DataCenter, now: number): string {
   const body = t.description.trim()
   // 编号行带上面板的任务号（群里回复、在聊天里 #12071 调卡片都用它），以及紧急 / 截止
-  const due = t.due && t.doneAt === null ? (t.due < now ? `Overdue (was due ${when(t.due, dc.tz)})` : `Due ${when(t.due, dc.tz)}`) : null
-  const head = [`${i + 1}# Task ID: ${t.id}`, t.urgency === 'P1' && t.doneAt === null ? 'Urgent' : null, due].filter(Boolean).join(' · ')
+  // 固定的字中英对照（群里有中文也有美国同事）；任务内容按创建时的语言原样，不翻译
+  const due = t.due && t.doneAt === null ? (t.due < now ? `已超时 Overdue（截止 was due ${when(t.due, dc.tz)}）` : `截止 Due ${when(t.due, dc.tz)}`) : null
+  const head = [`${i + 1}# Task ID: ${t.id}`, t.urgency === 'P1' && t.doneAt === null ? '紧急 Urgent' : null, due].filter(Boolean).join(' · ')
   // 描述里已经写了标题（例如贴进来的 Subject 行）就不再重复
   return [head, body.includes(t.title) ? null : t.title, body || null].filter(Boolean).join('\n')
 }
@@ -34,18 +35,21 @@ function block(t: Task, i: number, dc: DataCenter, now: number): string {
 function result(t: Task): string {
   if (t.doneAt !== null) {
     const note = t.notes.filter((n) => n.at >= t.doneAt! - 15 * 60_000).at(-1)?.text.trim()
-    return note ? `Done: ${note}` : 'Done (no result note)'
+    return note ? `完成 Done: ${note}` : '完成 Done（未写结果 no result note）'
   }
   const last = t.notes.at(-1)?.text.trim()
-  return last ? `Not done yet: ${last}` : 'Not done yet'
+  return last ? `未完成 Not done yet: ${last}` : '未完成 Not done yet'
 }
 
 /** 抬头 + 每个任务一段。机器人按段分条发，不会把一个任务切成两半 */
 export function dailyParts(kind: 'plan' | 'report', dc: DataCenter, cycle: string, tasks: Task[], now = Date.now()): string[] {
   const list = [...tasks].sort(byOrder)
-  if (kind === 'plan') return [`${usDate(cycle)} ${dc.name}请安排如下:`, ...list.map((t, i) => block(t, i, dc, now))]
+  if (kind === 'plan') return [`${usDate(cycle)} ${dc.name}请安排如下 / Today's plan:`, ...list.map((t, i) => block(t, i, dc, now))]
   const done = list.filter((t) => t.doneAt !== null).length
-  return [`${usDate(cycle)} ${dc.name}完成情况 (${done}/${list.length} done):`, ...list.map((t, i) => `${block(t, i, dc, now)}\n===\n${result(t)}`)]
+  return [
+    `${usDate(cycle)} ${dc.name}完成情况 / Today's report（完成 ${done}/${list.length} done）:`,
+    ...list.map((t, i) => `${block(t, i, dc, now)}\n===\n${result(t)}`),
+  ]
 }
 
 export const planText = (dc: DataCenter, cycle: string, tasks: Task[], now?: number) => dailyParts('plan', dc, cycle, tasks, now).join('\n\n')
