@@ -152,6 +152,12 @@ async function up() {
     env.SETUP = '3'
     writeEnv(env)
   }
+  if (env.SETUP === '3') {
+    // 今日安排 / 汇报整份发成一条：默认一条消息最多 5000 字，一天的任务常常超过
+    await rest('settings/Message_MaxAllowedSize', { token, body: { value: 50000 } })
+    env.SETUP = '4'
+    writeEnv(env)
+  }
 
   log('Starting the Task Board server + bot (8787) and board (5173)…')
   const kids = [

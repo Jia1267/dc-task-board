@@ -272,13 +272,19 @@ async function postDaily(dcId, kind) {
   const channel = `#${dcChannel(dc)}`
   const mids = []
   let rid
-  // 任务文字原样显示（* _ 1. 不被当成格式），见 md()
-  for (const part of chunks(dailyParts(kind, dc, cycleOf(now), tasks, now).map(md), 4500)) {
-    const r = await rc('chat.postMessage', { channel, text: part })
-    if (!r?.success) return { error: `Rocket.Chat refused the message: ${r?.error ?? 'not reachable'}` }
-    mids.push(r.message._id)
-    rid = r.message.rid
-  }
+  // 任务文字原样显示（* _ 1. 不被当成格式），见 md()；中文、英文写的任务都照原样合在一条里发
+  const parts = dailyParts(kind, dc, cycleOf(now), tasks, now).map(md)
+  let r = await rc('chat.postMessage', { channel, text: parts.join('\n\n') })
+  if (r?.success) mids.push(r.message._id), (rid = r.message.rid)
+  else if (r?.error === 'error-message-size-exceeded') {
+    // 服务器限制了单条长度（Rocket.Chat 默认 5000 字）：只好在任务之间分几条发
+    for (const part of chunks(parts, 4500)) {
+      r = await rc('chat.postMessage', { channel, text: part })
+      if (!r?.success) return { error: `Rocket.Chat refused the message: ${r?.error ?? 'not reachable'}` }
+      mids.push(r.message._id)
+      rid = r.message.rid
+    }
+  } else return { error: `Rocket.Chat refused the message: ${r?.error ?? 'not reachable'}` }
   lastDaily[channel] = { rid, mids, kind, at: now }
   return { ok: true, channel, count: tasks.length, done: tasks.filter((t) => t.doneAt !== null).length }
 }
