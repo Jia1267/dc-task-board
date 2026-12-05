@@ -35,7 +35,8 @@ function block(t: Task, i: number, dc: DataCenter, now: number): string {
 function result(t: Task): string {
   if (t.doneAt !== null) {
     const note = t.notes.filter((n) => n.at >= t.doneAt! - 15 * 60_000).at(-1)?.text.trim()
-    return note ? `完成 Done: ${note}` : '完成 Done（未写结果 no result note）'
+    // 备注本身以 "Done:" / "完成：" 开头时去掉，免得变成 "Done: Done:"
+    return note ? `完成 Done: ${note.replace(/^(done|完成)\s*[:：]\s*/i, '')}` : '完成 Done（未写结果 no result note）'
   }
   const last = t.notes.at(-1)?.text.trim()
   return last ? `未完成 Not done yet: ${last}` : '未完成 Not done yet'

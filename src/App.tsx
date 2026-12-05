@@ -1,4 +1,4 @@
-import { Building2, CheckCircle2, FastForward, House, LayoutGrid, LogOut, Plus, RotateCcw, Send, X } from 'lucide-react'
+import { Building2, CheckCircle2, ChevronDown, FastForward, House, LayoutGrid, LogOut, Plus, RotateCcw, Send, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DcBoard, DonePage, MinePage, Overview } from './components/Boards'
 import { Avatar, Dialog, OField, OSelect, btn, oInput } from './components/bits'
@@ -257,9 +257,11 @@ function DemoBadge() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-semibold ${offset ? 'border-amber-300 bg-amber-300 text-amber-950' : 'border-white/30 text-white/70 hover:border-white/60 hover:text-white'}`}
+        // 看起来要像能点的按钮：上司自己也要找得到"快进到 3:00 AM"
+        className={`flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md border px-2 py-1 text-[12px] font-semibold ${offset ? 'border-amber-300 bg-amber-300 text-amber-950' : 'border-white/50 bg-white/10 text-white hover:bg-white/20'}`}
       >
-        Demo{offset ? <span className="max-sm:hidden"> · fast-forwarded</span> : null}
+        Demo<span className="max-sm:hidden">{offset ? ' · fast-forwarded' : ' controls'}</span>
+        <ChevronDown className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <div className="z-40 bg-white p-4 text-fg shadow-raised max-sm:fixed max-sm:inset-x-3 max-sm:top-14 sm:absolute sm:left-0 sm:top-9 sm:w-72 rounded-xl">

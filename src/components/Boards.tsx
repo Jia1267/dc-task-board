@@ -6,7 +6,7 @@ import { TASK_TYPES, byPriority, canWork, carriedOver, isOverdue, taskState } fr
 import type { DataCenter, Task, TaskState } from '../domain/types'
 import { API, useMe, useNow, useStore } from '../store'
 import { href, toast, useMotion } from '../ui'
-import { ChipTabs, OField, OSelect, btn, oInput } from './bits'
+import { ChipTabs, Dialog, OField, OSelect, btn, oInput } from './bits'
 import { TaskCard } from './TaskCard'
 
 /* ---------- Search & filters ---------- */
@@ -429,7 +429,8 @@ function TodayBox({ dcId, today, done, onOpen, filter, onClear, className = '' }
       {done.length > 0 && (
         <div className="border-t border-brand-100">
           <button
-            onClick={() => setShowDone((v) => !v)}
+            // 刚划掉的那行会挪到这里：落进来的这一下点击不算，免得把整组收起来
+            onClick={() => !flash && setShowDone((v) => !v)}
             aria-expanded={showDone}
             className={`flex min-h-11 w-full items-center gap-1 px-3 text-[13px] font-semibold text-fg-2 hover:text-fg ${flash ? 'animate-[arrive_700ms_ease-out]' : ''}`}
           >
@@ -459,18 +460,24 @@ function DailyPost({ dcId }: { dcId: string }) {
   const dc = useStore((s) => s.dcs.find((d) => d.id === dcId))!
   const n = useNow()
   const [busy, setBusy] = useState<'' | 'plan' | 'report'>('')
+  const [preview, setPreview] = useState<{ label: string; count: number; text: string } | null>(null)
+  const copy = async () => {
+    if (!preview) return
+    try {
+      await navigator.clipboard.writeText(preview.text)
+      toast(`Copied ${preview.label} (${preview.count} tasks) — paste it into the ${dc.name} group`)
+      setPreview(null)
+    } catch {
+      toast("Couldn't copy — select the text and copy it yourself")
+    }
+  }
   const channel = `#${dc.name.toLowerCase().replace(/\s+/g, '-')}-dc`
   const send = async (kind: 'plan' | 'report') => {
     const label = kind === 'plan' ? "today's plan" : "today's report"
     if (!API) {
       const list = tasks.filter((t) => t.dcId === dcId && ['today', 'doneToday'].includes(taskState(t, n)))
-      const text = (kind === 'plan' ? planText : reportText)(dc, cycleOf(n), list, n)
-      try {
-        await navigator.clipboard.writeText(text)
-        toast(`Copied ${label} (${list.length} tasks) — paste it into the ${dc.name} group`)
-      } catch {
-        toast(`Couldn't copy — your browser blocked the clipboard`)
-      }
+      // 先给人看要发的内容，再由他点 Copy
+      setPreview({ label, count: list.length, text: (kind === 'plan' ? planText : reportText)(dc, cycleOf(n), list, n) })
       return
     }
     setBusy(kind)
@@ -512,6 +519,20 @@ function DailyPost({ dcId }: { dcId: string }) {
       <button className={b} disabled={!!busy} onClick={() => send('report')} title={API ? `Post what was done today to ${channel} in Rocket.Chat` : `Copy what was done today to paste into the group`}>
         {busy === 'report' ? 'Posting…' : 'Report'}
       </button>
+      {preview && (
+        <Dialog
+          title={<span className="text-base">{preview.label[0].toUpperCase() + preview.label.slice(1)} · {dc.name}</span>}
+          onClose={() => setPreview(null)}
+          footer={
+            <div className="ml-auto flex gap-1">
+              <button onClick={() => setPreview(null)} className={btn.text}>Close</button>
+              <button onClick={copy} className={btn.primary}>Copy to paste in the group</button>
+            </div>
+          }
+        >
+          <pre className="whitespace-pre-wrap p-5 font-sans text-[14px] font-normal leading-relaxed text-fg select-all">{preview.text}</pre>
+        </Dialog>
+      )}
     </span>
   )
 }
