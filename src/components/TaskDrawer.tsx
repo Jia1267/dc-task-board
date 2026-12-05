@@ -161,7 +161,7 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
           </h2>
           <p className="mt-1.5 flex flex-wrap gap-x-1.5 text-[13px] text-neutral-600 [&>*+*]:before:mr-1.5 [&>*+*]:before:text-neutral-300 [&>*+*]:before:content-['·']">{meta}</p>
           {!mine && state !== 'archived' && <p className="mt-2 text-[13px] text-neutral-500">{dc?.name} DC staff pick and cross off this task; you can add notes.</p>}
-          <RcShare id={t.id} title={t.title} />
+          <RcShare id={t.id} title={t.title} description={t.description} />
         </div>
 
         {t.description && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-neutral-800">{t.description}</p>}
@@ -240,31 +240,42 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
 }
 
 /** 在 Rocket.Chat 里引用这个任务：复制一行带链接的文字，同事点链接直接打开这个任务 */
-function RcShare({ id, title }: { id: number; title: string }) {
-  const [show, setShow] = useState(false)
+function RcShare({ id, title, description }: { id: number; title: string; description: string }) {
+  const [show, setShow] = useState('')
   const url = `${location.origin}${location.pathname}#/task/${id}`
   const ref = `[#${id} ${title}](${url})`
-  const copy = async () => {
+  // 纯文字版：在没有机器人的聊天里直接问机房的人，对方一眼看出是哪个任务
+  const body = description.trim()
+  const plain = [`Task #${id}`, body.includes(title) ? null : title, body || null].filter(Boolean).join('\n')
+  const copy = async (text: string, done: string) => {
     try {
-      await navigator.clipboard.writeText(ref)
-      toast(`Copied a link to #${id}. Paste it in Rocket.Chat; clicking it opens this task`)
+      await navigator.clipboard.writeText(text)
+      setShow('')
+      toast(done)
     } catch {
-      setShow(true)
+      setShow(text)
       toast("Couldn't copy automatically — select the text below and copy it")
     }
   }
   return (
     <div className="mt-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <button onClick={copy} className={`${btn.outline} min-h-11`}>
+        <button onClick={() => copy(ref, `Copied a link to #${id}. Paste it in Rocket.Chat; clicking it opens this task`)} className={`${btn.outline} min-h-11`}>
           <Copy className="size-4" /> Copy link for Rocket.Chat
+        </button>
+        <button
+          onClick={() => copy(plain, `Copied #${id} as text — paste it into any chat to ask about this task`)}
+          title="Task number, subject and details as plain text, for chats without the Task Board bot"
+          className={`${btn.outline} min-h-11`}
+        >
+          <Copy className="size-4" /> Copy task text
         </button>
         {/* 演示：Rocket.Chat 手机端里的可操作任务卡片（同一份数据，打勾 / 备注两边同步） */}
         <a href={`#/rc/${id}`} className="min-h-11 content-center px-1 text-[13px] text-brand-600 hover:underline">
           Try it in Rocket.Chat (demo) →
         </a>
       </div>
-      {show && <code className="mt-2 block break-all rounded bg-white px-2 py-1 text-[12px] text-fg select-all ring-1 ring-line">{ref}</code>}
+      {show && <code className="mt-2 block whitespace-pre-wrap break-all rounded bg-white px-2 py-1 text-[12px] text-fg select-all ring-1 ring-line">{show}</code>}
     </div>
   )
 }

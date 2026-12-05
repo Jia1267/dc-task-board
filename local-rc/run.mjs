@@ -161,7 +161,8 @@ async function up() {
 
   log('Starting the Task Board server + bot (8787) and board (5173)…')
   const kids = [
-    spawn(process.execPath, [join(here, 'server.mjs')], { stdio: 'inherit' }),
+    // 固定 8787：面板的 VITE_API 指向这里；外面带进来的 PORT（例如预览工具设的 5173）不能用
+    spawn(process.execPath, [join(here, 'server.mjs')], { stdio: 'inherit', env: { ...process.env, PORT: '8787' } }),
     spawn('npx', ['vite', '--port', '5173', '--strictPort'], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, VITE_API: 'http://localhost:8787' } }),
   ]
   const stop = () => kids.forEach((k) => k.kill())

@@ -221,6 +221,8 @@ function act(t, u, action, text) {
   if (action === 'done') {
     if (t.doneAt) return `#${t.id} is already crossed off.`
     Object.assign(t, { doneAt: now, doneBy: u.id })
+    // 「done #12090 换了电源，已开机」：后面这句记成结果，进今天的汇报
+    if (text) t.notes.push({ id: randomUUID(), by: u.id, at: now, text })
   }
   if (action === 'undo') {
     if (!t.doneAt) return `#${t.id} isn't crossed off.`
@@ -373,6 +375,21 @@ function changed(t) {
   write(CHANGES, lastChange)
   broadcast({ type: 'task', task: t })
   refresh(t.id)
+  if (lastChange[t.id]?.kind === 'done') notifyPoster(t).catch((e) => console.warn(`Couldn't tell the poster about #${t.id}: ${e.message}`))
+}
+
+/**
+ * 任务被划掉时私信发任务的人：他不一定在机房频道里，看不到卡片更新。
+ * 私信里放一张卡片，之后补写结果、撤销划掉，这张卡片也跟着更新。
+ */
+async function notifyPoster(t) {
+  if (t.doneBy === t.creatorId) return
+  const username = state.users.find((u) => u.id === t.creatorId)?.name.split(' ')[0].toLowerCase()
+  if (!username) return
+  const dm = await rc('im.create', { username })
+  if (!dm?.success) return console.warn(`Couldn't open a direct message with ${username}: ${dm?.error}`)
+  await rc('chat.postMessage', { roomId: dm.room._id, text: `✅ ${first(t.doneBy)} crossed off #${t.id}, which you posted.` })
+  await postCard(t, dm.room._id)
 }
 
 /* ---------- HTTP ---------- */
