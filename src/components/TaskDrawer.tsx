@@ -51,6 +51,12 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
     }
   }, [key])
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  /** 状态最近一次变化的时间（底部按钮防连点用，见 settle） */
+  const changedAt = useRef(0)
+  const stateNow = t ? taskState(t, n) : null
+  useEffect(() => {
+    changedAt.current = Date.now()
+  }, [stateNow])
   if (!t) return null
 
   const state = taskState(t, n)
@@ -89,26 +95,33 @@ export function TaskDrawer({ id, onClose, onEdit }: { id: number; onClose: () =>
     ...(t.doneAt ? [['Crossed off', `${name(t.doneBy)} · ${fmtCT(t.doneAt)}`] as [string, ReactNode]] : []),
   ]
 
-  /* 底部：按状态只给一个主按钮，另一个是文字按钮 */
+  /*
+   * 底部：按状态只给一个主按钮，另一个是文字按钮。
+   * 状态一变按钮就换（Add to Today → Cross off: done），连点第二下会落在新按钮上，
+   * 所以状态刚变的 0.5 秒内不接这几个按钮的点击
+   */
+  const settle = (f: () => void) => () => {
+    if (Date.now() - changedAt.current > 500) f()
+  }
   let primary: ReactNode = null
   let secondary: ReactNode = null
   if (mine && state === 'open') {
     primary = (
-      <button onClick={() => pick(t)} className={btn.primary}>
+      <button onClick={settle(() => pick(t))} className={btn.primary}>
         <Plus className="size-4" /> Add to Today
       </button>
     )
-    secondary = <button onClick={() => done(t)} className={btn.text}>Cross off now</button>
+    secondary = <button onClick={settle(() => done(t))} className={btn.text}>Cross off now</button>
   } else if (mine && state === 'today') {
     primary = (
-      <button onClick={() => done(t)} className={btn.primary}>
+      <button onClick={settle(() => done(t))} className={btn.primary}>
         <Check className="size-4" /> Cross off: done
       </button>
     )
-    secondary = <button onClick={() => pick(t)} className={btn.outline}>Back to Pending</button>
+    secondary = <button onClick={settle(() => pick(t))} className={btn.outline}>Back to Pending</button>
   } else if (mine && state === 'doneToday') {
     primary = (
-      <button onClick={() => done(t)} className={btn.outline}>
+      <button onClick={settle(() => done(t))} className={btn.outline}>
         <Undo2 className="size-4" /> Undo cross-off
       </button>
     )
